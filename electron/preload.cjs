@@ -1,0 +1,28 @@
+const { contextBridge, ipcRenderer } = require('electron')
+// A narrow bridge: the renderer cannot request arbitrary paths or IPC channels.
+contextBridge.exposeInMainWorld('dentalXray', {
+  open: scope => ipcRenderer.invoke('xray:open', scope),
+  chooseFolder: session => ipcRenderer.invoke('xray:folder', { session }),
+  scan: session => ipcRenderer.invoke('xray:scan', { session }),
+  read: (session, id, patientId) => ipcRenderer.invoke('xray:read', { session, id, patientId }),
+  claim: (session, id, patientId) => ipcRenderer.invoke('xray:claim', { session, id, patientId }),
+  finish: (session, id, patientId) => ipcRenderer.invoke('xray:finish', { session, id, patientId }),
+  ignore: (session, id) => ipcRenderer.invoke('xray:ignore', { session, id }),
+  chooseDicomRuntime: session => ipcRenderer.invoke('xray:dicom-runtime', { session }),
+  startDicom: (session, settings) => ipcRenderer.invoke('xray:dicom-start', { session, settings }),
+  previewDicom: (session, id, frame = 0) => ipcRenderer.invoke('xray:dicom-preview', { session, id, frame }),
+  dicomStudies: (session, cursor = 0) => ipcRenderer.invoke('xray:dicom-studies', { session, cursor }),
+  planDicom: (session, id, snapshot, patientId) => ipcRenderer.invoke('xray:dicom-plan', { session, id, snapshot, patientId }),
+  prepareDicom: (session, studyId, snapshot, patientId, id) => ipcRenderer.invoke('xray:dicom-prepare', { session, studyId, snapshot, patientId, id }),
+  dicomChunk: (session, studyId, snapshot, patientId, id, index) => ipcRenderer.invoke('xray:dicom-chunk', { session, studyId, snapshot, patientId, id, index }),
+  dicomCheckpoint: (session, studyId, snapshot, patientId, key, sha256) => ipcRenderer.invoke('xray:dicom-checkpoint', { session, studyId, snapshot, patientId, key, sha256 }),
+  finishDicomStudy: (session, id, snapshot, patientId) => ipcRenderer.invoke('xray:dicom-finish-study', { session, id, snapshot, patientId }),
+  verifyDicomStudy: (session, id, snapshot, patientId) => ipcRenderer.invoke('xray:dicom-verify-study', { session, id, snapshot, patientId }),
+  releaseDicom: (session, id) => ipcRenderer.invoke('xray:dicom-release', { session, id }),
+  stopDicom: session => ipcRenderer.invoke('xray:dicom-stop', { session }),
+  openDicomExport: ()=>ipcRenderer.invoke('xray:export-open',{}),
+  appendDicomExport: (token,sequence,bytes)=>ipcRenderer.invoke('xray:export-append',{token,sequence,bytes}),
+  finishDicomExport: token=>ipcRenderer.invoke('xray:export-finish',{token}),
+  abortDicomExport: token=>ipcRenderer.invoke('xray:export-abort',{token}),
+  close: session => ipcRenderer.invoke('xray:close', { session }),
+})

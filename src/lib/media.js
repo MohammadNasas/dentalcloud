@@ -75,8 +75,10 @@ function safeSegment(value, label) {
 
 // The first folder is deliberately the clinic id: Supabase Storage policies
 // use it to ensure an authenticated user can only access their own clinic.
-export function patientImagePath({ clinicId, patientId, imageId }) {
-  return `${safeSegment(clinicId, 'clinic id')}/${safeSegment(patientId, 'patient id')}/${safeSegment(imageId, 'image id')}.jpg`
+export function patientImagePath({ clinicId, patientId, imageId, mimeType = 'image/jpeg' }) {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[mimeType]
+  if (!extension) throw new Error('Unsupported patient image format')
+  return `${safeSegment(clinicId, 'clinic id')}/${safeSegment(patientId, 'patient id')}/${safeSegment(imageId, 'image id')}.${extension}`
 }
 
 function dataUrlToBlob(dataUrl) {
@@ -163,7 +165,9 @@ export async function savePatientImage(id, dataUrl, { clinicId, patientId }) {
     return null
   }
 
-  const storagePath = patientImagePath({ clinicId, patientId, imageId: id })
+  const mimeType = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp));base64,/)?.[1]
+  if (!mimeType) throw new Error('Unsupported patient image format')
+  const storagePath = patientImagePath({ clinicId, patientId, imageId: id, mimeType })
   await uploadCloudImage(storagePath, dataUrl)
   return storagePath
 }

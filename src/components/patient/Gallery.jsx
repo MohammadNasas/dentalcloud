@@ -9,6 +9,9 @@ import { EmptyState, Segmented } from '../ui'
 import { toast } from '../anim'
 import { fmtDate } from '../../lib/dates'
 import { cx } from '../../lib/utils'
+import XrayReceiver from './XrayReceiver'
+import DicomStudyViewer from './DicomStudyViewer'
+import { deleteDicomStudy } from '../../lib/dicomMedia'
 
 const CATEGORIES = {
   before: { en: 'Before', ar: 'قبل' },
@@ -20,7 +23,10 @@ const CATEGORIES = {
 
 export default function Gallery({ patient }) {
   const { t, lang, L } = useI18n()
-  const { updatePatient, can, clinic, mode, readOnly } = useStore()
+  const { updatePatient, can, clinic, mode, readOnly, canViewPatientFinance, currentUser } = useStore()
+  const [receiverOpen, setReceiverOpen] = useState(false)
+  const [studyOpen,setStudyOpen]=useState(null)
+  const canReceive = !readOnly && canViewPatientFinance(patient)
   const fullGallery = can('photos') // Pro: before/during/after/x-ray. Else: a single X-ray box.
   const photos = patient.photos || []
   const [urls, setUrls] = useState({})
@@ -141,6 +147,7 @@ export default function Gallery({ patient }) {
       const saved = await updatePatient(patient.id, (latest) => ({ photos: (latest.photos || []).filter((p) => p.id !== photo.id) }))
       if (!saved) return
       await deletePatientImage(photo, { clinicId: clinic?.id, patientId: patient.id })
+      if (photo.dicom) await deleteDicomStudy(photo,{clinicId:clinic?.id,patientId:patient.id})
       setUrls((u) => { const next = { ...u }; delete next[photo.id]; return next })
       attemptedRef.current.delete(photo.id)
     } catch (error) {
@@ -169,6 +176,7 @@ export default function Gallery({ patient }) {
           )}
           <input ref={fileRef} type="file" accept="image/*" multiple hidden
             onChange={(e) => { if (e.target.files?.length) { onFiles([...e.target.files]); e.target.value = '' } }} />
+          {window.dentalXray && <button type="button" onClick={() => setReceiverOpen(true)} disabled={busy || !canReceive} className="btn-outline"><Scan size={16}/>{lang === 'ar' ? 'استقبال أشعة' : 'Receive X-rays'}</button>}
           <button onClick={() => fileRef.current?.click()} disabled={busy || readOnly} className="btn-primary ms-auto">
             <Upload size={16} /> {busy ? (lang === 'ar' ? 'جاري الرفع…' : 'Uploading…') : t('common.upload')}
           </button>
@@ -215,7 +223,7 @@ export default function Gallery({ patient }) {
               {g.items.map((p) => (
                 <div key={p.id} className="group relative aspect-square overflow-hidden rounded-xl border border-ink-100 bg-ink-50">
                   {urls[p.id] ? (
-                    <img src={urls[p.id]} alt="" onClick={() => setLightbox(urls[p.id])} className={cx('h-full w-full cursor-zoom-in object-cover', g.c === 'xray' && 'bg-black')} />
+                    <img src={urls[p.id]} alt="" onClick={() => p.dicom?.version===2 ? setStudyOpen(p) : setLightbox(urls[p.id])} className={cx('h-full w-full cursor-zoom-in object-cover', g.c === 'xray' && 'bg-black')} />
                   ) : loadState[p.id] === 'loading' || !loadState[p.id] ? (
                     <span className="shimmer block h-full w-full" />
                   ) : (
@@ -237,6 +245,7 @@ export default function Gallery({ patient }) {
                   )}
                   <button onClick={() => remove(p)} className="absolute top-2 rounded-lg bg-white/90 p-1.5 text-rose-500 opacity-100 shadow transition-opacity sm:opacity-0 sm:group-hover:opacity-100 end-2"><Trash2 size={14} /></button>
                   <span className="absolute bottom-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-white start-1">{fmtDate(p.date, lang)}</span>
+                  {p.dicom?.version===2&&<button type="button" onClick={()=>setStudyOpen(p)} className="absolute bottom-1 end-1 rounded bg-brand-700 px-2 py-1 text-[10px] text-white">{p.dicom.frameCount} {lang==='ar'?'شريحة':'frames'}</button>}
                 </div>
               ))}
             </div>
@@ -244,6 +253,8 @@ export default function Gallery({ patient }) {
         ))
       )}
 
+      {receiverOpen && canReceive && <XrayReceiver key={`${clinic?.id}:${currentUser?.id}:${patient.id}`} patient={patient} onClose={() => setReceiverOpen(false)}/>}
+      {studyOpen&&<DicomStudyViewer key={`${clinic?.id}:${currentUser?.id}:${patient.id}:${studyOpen.id}`} photo={studyOpen} clinicId={clinic?.id} patientId={patient.id} onClose={()=>setStudyOpen(null)}/>}
       {lightbox && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={() => setLightbox(null)}>
           <button className="absolute top-4 rounded-lg bg-white/10 p-2 text-white end-4"><X size={22} /></button>

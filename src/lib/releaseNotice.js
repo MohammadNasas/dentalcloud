@@ -1,4 +1,4 @@
-export const RELEASE_NOTICE_KEY = 'dc_seen_clinic_profiles_20261123'
+export const RELEASE_NOTICE_KEY = 'dc_seen_treatments_imaging_20261129'
 
 // Auth metadata is account-scoped and shared by web and desktop. No clinic or
 // billing records are changed. Offline checks defer the notice until reconnect.

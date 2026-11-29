@@ -2,6 +2,7 @@
 const { app, BrowserWindow, shell, Menu, dialog } = require('electron')
 const path = require('path')
 const { autoUpdater } = require('electron-updater')
+const { installXrayIPC } = require('./xray-ipc.cjs')
 
 const isDev = !app.isPackaged
 let mainWindow = null
@@ -19,6 +20,8 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       spellcheck: false,
     },
@@ -102,6 +105,7 @@ function setupAutoUpdates() {
 }
 
 app.whenReady().then(() => {
+  installXrayIPC(() => mainWindow, isDev)
   createWindow()
   setupAutoUpdates()
   app.on('activate', () => {

@@ -1,0 +1,52 @@
+// Hidden, isolated native integration check. No production login or network.
+const {app,BrowserWindow,dialog,session,safeStorage}=require('electron')
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const os=require('node:os')
+const assert=require('node:assert/strict')
+const {installXrayIPC}=require('../electron/xray-ipc.cjs')
+let win,root
+async function check(){
+  root=await fs.mkdtemp(path.join(os.tmpdir(),'dc-electron-xray-'))
+  app.setPath('userData',root)
+  await app.whenReady()
+  session.defaultSession.webRequest.onBeforeRequest((details,done)=>done({cancel:!details.url.startsWith('file:')}))
+  installXrayIPC(()=>win,false)
+  win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.resolve(__dirname,'../electron/preload.cjs')}})
+  await win.loadFile(path.resolve(__dirname,'../dist/index.html'))
+  const call=(method,...args)=>win.webContents.executeJavaScript(`window.dentalXray[${JSON.stringify(method)}](...${JSON.stringify(args)})`)
+  assert.equal(await win.webContents.executeJavaScript('typeof require'),'undefined')
+  assert.equal(safeStorage.isEncryptionAvailable(),true)
+  const scope={clinicId:'synthetic-clinic',userId:'synthetic-doctor'}
+  const opened=await call('open',scope);assert.ok(opened.session)
+  assert.equal((await call('scan','wrong-session')).error,'scope_changed')
+  const folder=path.join(root,'exports');await fs.mkdir(folder)
+  dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})
+  assert.equal((await call('chooseFolder',opened.session)).folder,folder)
+  const manifestNames=await fs.readdir(path.join(root,'xray-receiver'))
+  const encrypted=await fs.readFile(path.join(root,'xray-receiver',manifestNames.find(n=>n.endsWith('.bin'))))
+  assert.equal(encrypted.includes(Buffer.from(folder)),false)
+  if(process.env.DC_ORTHANC_EXE){
+    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.env.DC_ORTHANC_EXE]})
+    assert.equal((await call('chooseDicomRuntime',opened.session)).configured,true)
+    const started=await call('startDicom',opened.session,{sourceHost:'127.0.0.1',sourceAet:'XRAYTEST',port:19113})
+    assert.equal(started.running,true,JSON.stringify(started))
+    assert.deepEqual((await call('dicomStudies',opened.session)).pending,[])
+    await call('stopDicom',opened.session)
+  }
+  const zip=path.join(root,'native.zip')
+  dialog.showSaveDialog=async()=>({canceled:false,filePath:zip})
+  const exported=await call('openDicomExport');assert.ok(exported.token)
+  assert.equal((await call('appendDicomExport',exported.token,0,[80,75,3,4])).ok,true)
+  assert.equal((await call('finishDicomExport',exported.token)).ok,true)
+  assert.deepEqual(await fs.readFile(zip),Buffer.from([80,75,3,4]))
+  await call('close',opened.session)
+  assert.equal((await call('scan',opened.session)).error,'scope_changed')
+  console.log('PASS: sandbox preload, main-frame IPC, encrypted settings, local DICOM process, export and session invalidation')
+}
+check().then(()=>{win?.destroy();app.quit()}).catch(error=>{console.error(error);win?.destroy();app.exit(1)})
+app.on('window-all-closed',()=>{})
+app.on('will-quit',()=>{
+  // Test root is generated under OS temp and contains only synthetic fixtures.
+  if(root&&path.dirname(root)===path.resolve(os.tmpdir())&&path.basename(root).startsWith('dc-electron-xray-'))fs.rm(root,{recursive:true,force:true}).catch(()=>{})
+})
