@@ -6,7 +6,7 @@ const popOrigin = { transformOrigin: 'center', transformBox: 'fill-box' }
 // Renders one tooth as a 5-surface charting box (Buccal / Lingual / Mesial /
 // Distal / Occlusal) with colours driven by the records affecting it.
 // `display` = { surfaceColors:{surface:{color,status}}, wholeColor, wholeStatus, symbols:[], missing }
-export default function Tooth({ tooth, display, selected, onClick, size = 38, label }) {
+export default function Tooth({ tooth, display, selected, onClick, size = 38, label, description }) {
   const S = size
   const i = Math.round(S * 0.32)
   const region = {
@@ -39,7 +39,8 @@ export default function Tooth({ tooth, display, selected, onClick, size = 38, la
       onClick={onClick}
       className="group flex flex-col items-center"
       style={{ width: S + 6 }}
-      title={tooth.names?.en}
+      title={description ? (label ?? tooth.label) + ': ' + description : tooth.names?.en}
+      aria-label={description ? (label ?? tooth.label) + ': ' + description : String(label ?? tooth.label)}
     >
       <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} className="overflow-visible">
         {/* selection halo */}
@@ -81,6 +82,10 @@ export default function Tooth({ tooth, display, selected, onClick, size = 38, la
             {display.symbols[0].symbol}
           </motion.text>
         )}
+        {display?.entries?.length > 1 && <g>
+          <circle cx={S - 2} cy={2} r={7} fill="#0f766e" stroke="white" strokeWidth={1.5} />
+          <text x={S - 2} y={5} textAnchor="middle" fill="white" fontSize={9} fontWeight="800">{display.entries.length}</text>
+        </g>}
       </svg>
       <span className={`mt-1 text-[10px] font-bold ${selected ? 'text-brand-600' : 'text-ink-400 group-hover:text-ink-600'}`}>
         {label ?? tooth.label}

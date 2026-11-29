@@ -1,4 +1,5 @@
 import { useFormDraft } from '../../lib/useFormDraft'
+import AdministrationDiscount from './AdministrationDiscount'
 import DraftNotice from '../DraftNotice'
 import { backend } from '../../lib/backend'
 import { useSaveAction } from '../../lib/useSaveAction'
@@ -48,7 +49,7 @@ function computeDisplay(records, viewMode) {
       symbols.push({ symbol: item.symbol, color: item.color })
     }
   }
-  return { surfaceColors, wholeColor, wholeStatus, missing, symbols }
+  return { surfaceColors, wholeColor, wholeStatus, missing, symbols, entries: relevant }
 }
 
 export default function DentalChart({ patient }) {
@@ -80,13 +81,13 @@ export default function DentalChart({ patient }) {
       <div className="flex items-center justify-center gap-3">
         <div className="flex gap-1">
           {r.right.map((tt) => (
-            <Tooth key={tt.id} tooth={tt} label={toothLabel(tt, numbering)} display={displayByTooth[tt.id]} selected={selected === tt.id} onClick={() => setSelected(tt.id)} />
+            <Tooth key={tt.id} tooth={tt} label={toothLabel(tt, numbering)} display={displayByTooth[tt.id]} description={displayByTooth[tt.id]?.entries.map(r => recordName(r, lang)).join(' + ')} selected={selected === tt.id} onClick={() => setSelected(tt.id)} />
           ))}
         </div>
         <div className="mx-1 h-12 w-px bg-ink-200" />
         <div className="flex gap-1">
           {r.left.map((tt) => (
-            <Tooth key={tt.id} tooth={tt} label={toothLabel(tt, numbering)} display={displayByTooth[tt.id]} selected={selected === tt.id} onClick={() => setSelected(tt.id)} />
+            <Tooth key={tt.id} tooth={tt} label={toothLabel(tt, numbering)} display={displayByTooth[tt.id]} description={displayByTooth[tt.id]?.entries.map(r => recordName(r, lang)).join(' + ')} selected={selected === tt.id} onClick={() => setSelected(tt.id)} />
           ))}
         </div>
       </div>
@@ -135,9 +136,10 @@ export default function DentalChart({ patient }) {
           </div>
         </div>
 
-        <p className="mt-3 text-center text-xs text-ink-400">{t('chart.clickTooth')}</p>
+        <p className="mt-3 text-center text-xs text-ink-400">{lang === 'ar' ? 'اضغط على السن لإضافة علاجاته. يمكنك حفظ أكثر من علاج للسن نفسه.' : 'Select a tooth to add treatments. Each tooth can have multiple treatments.'}</p>
       </div>
 
+      {viewMode === 'plan' && <AdministrationDiscount patient={patient} />}
       {/* Legend */}
       <div className="card p-4">
         <p className="mb-2 text-xs font-bold text-ink-500">{t('chart.legend')} — {viewMode === 'condition' ? t('chart.condition') : t('chart.treatment')}</p>
@@ -156,6 +158,7 @@ export default function DentalChart({ patient }) {
           patient={patient}
           toothId={selected}
           dentition={dentition}
+          viewMode={viewMode}
           onClose={() => setSelected(null)}
         />
       )}
@@ -163,7 +166,7 @@ export default function DentalChart({ patient }) {
   )
 }
 
-function ToothModal({ patient, toothId, dentition, onClose }) {
+function ToothModal({ patient, toothId, dentition, viewMode, onClose }) {
   const { t, lang } = useI18n()
   const { recordsForPatient, addToothRecord, updateToothRecord, deleteToothRecord, doctors, getDoctor, can, clinic, currentUser, patientReadOnly } = useStore()
   const tooth = getTooth(toothId)
@@ -176,11 +179,11 @@ function ToothModal({ patient, toothId, dentition, onClose }) {
   const customInputRef = useRef(null)
   const draft = useFormDraft('tooth:' + patient.id + ':' + dentition + ':' + toothId, () => ({
     draftId: backend.genId('toothRecord'),
-    itemKey: 'caries',
+    itemKey: viewMode === 'condition' ? 'caries' : TREATMENT_KEYS[0],
     customLabel: '',
     surfaces: [],
     cariesClass: '',
-    status: 'done',
+    status: viewMode === 'plan' ? 'planned' : 'done',
     date: new Date().toISOString().slice(0, 10),
     doctorId: currentUser?.id,
     price: '',
@@ -208,6 +211,7 @@ function ToothModal({ patient, toothId, dentition, onClose }) {
   const setNotes = (value) => draft.setField('notes', value)
   const { saving, runSave } = useSaveAction()
   const [instrFor, setInstrFor] = useState(null)
+  const [savedName, setSavedName] = useState('')
 
   const customPrices = (clinic?.prices || []).filter((p) => p.key.startsWith('custom_'))
   const isOther = itemKey === 'otherCondition' || itemKey === 'otherTreatment'
@@ -245,7 +249,7 @@ function ToothModal({ patient, toothId, dentition, onClose }) {
   }
 
   function save() { return runSave(async () => {
-    if (!date) return
+    if (!date || Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))) return
     let details
     if (isCustomPrice) {
       const priceItem = customPrices.find((p) => p.key === itemKey)
@@ -264,6 +268,7 @@ function ToothModal({ patient, toothId, dentition, onClose }) {
     const saved = await addToothRecord({ id: draftId, patientId: patient.id, toothId, dentition,
       status, date: new Date(date + 'T12:00:00').toISOString(), doctorId, notes, ...details })
     if (!saved) return
+    setSavedName(recordName(saved, lang))
     setDraftId(backend.genId('toothRecord'))
     setNotes(''); setSurfaces([]); setCariesClass(''); setCustomLabel('')
     if (isCustomPrice) setPrice('')
@@ -283,7 +288,8 @@ function ToothModal({ patient, toothId, dentition, onClose }) {
       <fieldset disabled={saving || draft.blocked} className="grid gap-5 md:grid-cols-2">
         {/* History */}
         <div>
-          <p className="mb-2 text-xs font-bold text-ink-500">{t('chart.toothHistory')}</p>
+          <p className="mb-2 text-xs font-bold text-ink-500">{t('chart.toothHistory')} · {records.filter(r => r.kind === 'treatment').length} {lang === 'ar' ? 'علاجات' : 'treatments'}</p>
+          <p className="mb-3 text-xs leading-5 text-ink-400">{lang === 'ar' ? 'كل علاج محفوظ بسعره وحالته وتاريخه، دون استبدال العلاج السابق.' : 'Each treatment keeps its own price, status and date without replacing previous treatments.'}</p>
           <div className="max-h-72 space-y-2 overflow-y-auto pe-1">
             {records.length === 0 ? (
               <p className="rounded-xl bg-ink-50 px-3 py-6 text-center text-sm text-ink-400">{t('chart.noEntries')}</p>
@@ -402,7 +408,8 @@ function ToothModal({ patient, toothId, dentition, onClose }) {
             <input className="input !py-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
 
-          <button onClick={save} className="btn-primary w-full"><Plus size={16} /> {t('chart.saveRecord')}</button>
+          <button onClick={save} disabled={!date || (isOther && !customLabel.trim()) || Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))} className="btn-primary w-full"><Plus size={16} /> {lang === 'ar' ? 'حفظ وإضافة علاج آخر' : 'Save and add another'}</button>
+          {savedName && <p role="status" className="text-xs leading-5 text-brand-700">{lang === 'ar' ? 'تم حفظ ' + savedName + '. اختر العلاج التالي للسن نفسه.' : savedName + ' saved. Select the next treatment for this tooth.'}</p>}
         </div>}
       </fieldset>
 

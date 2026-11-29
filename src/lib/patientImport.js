@@ -1,4 +1,5 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/min'
+import { treatmentTotals } from './treatmentBilling.js'
 
 export const IMPORT_LIMITS = { bytes: 10 * 1024 * 1024, rows: 500, columns: 60, text: 15000 }
 export const IMPORT_FIELDS = ['name', 'phone', 'fileNo', 'dob', 'address', 'history', 'fees', 'paid', 'balance', 'currency', 'asOf']
@@ -242,11 +243,11 @@ export async function prepareImport(rows, context) {
   return result
 }
 export function patientBalance(patient, records, payments, currency) {
-  const fees = records.reduce((s, r) => s + (Number(r.price) || 0), 0)
+  const { fees, grossFees, discount } = treatmentTotals(patient, records, currency)
   const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0)
   const b = patient?.openingBalance
   const opening = b?.confirmed === true && b.currency === currency && Number.isFinite(b.amount) ? b.amount : 0
   const raw = Math.round((fees - paid + opening) * 1000) / 1000
-  return { fees, paid, opening, debt: Math.max(0, raw), raw,
+  return { fees, grossFees, discount, paid, opening, debt: Math.max(0, raw), raw,
     unknown: Boolean(patient?.importSource && !b), currencyMismatch: Boolean(b && b.currency !== currency) }
 }

@@ -1,4 +1,5 @@
 import { useFormDraft } from '../../lib/useFormDraft'
+import AdministrationDiscount from './AdministrationDiscount'
 import DraftNotice from '../DraftNotice'
 import { useState } from 'react'
 import { Plus, Trash2, Printer, CheckCircle2, Clock, Stethoscope } from 'lucide-react'
@@ -27,6 +28,7 @@ export default function TreatmentsPanel({ patient }) {
 
   return (
     <div className="space-y-4">
+      <AdministrationDiscount patient={patient} />
       <div className="flex flex-wrap items-center gap-3">
         <Badge color="green"><CheckCircle2 size={13} /> {done} {t('chart.done')}</Badge>
         <Badge color="amber"><Clock size={13} /> {planned} {t('chart.planned')}</Badge>
@@ -150,7 +152,7 @@ function AddProcedureModal({ patient, onClose }) {
     if (item) setPrice(can('priceCatalog') ? String(item.price) : '0')
   }
 
-  function save() { return runSave(async () => {
+  function save(keepOpen = false) { return runSave(async () => {
     if (!date) return
     const item = catalog.find((c) => c.key === priceKey)
     // itemKey is a chartable key when possible, else keep catalog key + label
@@ -163,12 +165,12 @@ function AddProcedureModal({ patient, onClose }) {
       surfaces: [], status, date: parseISO(date).toISOString(),
       doctorId, price: Number(price) || 0, notes,
     })
-    if (saved) { await draft.clear(); onClose() }
+    if (saved) { setDraftId(backend.genId('record')); setNotes(''); await draft.clear(); if (!keepOpen) onClose() }
   }) }
 
   return (
     <Modal open onClose={() => { if (!saving) onClose() }} size="md" title={t('patient.treatments')} icon={<Plus size={18} className="text-brand-500" />}
-      footer={<><button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button><button onClick={save} disabled={saving || draft.blocked || !date} className="btn-primary">{t('common.save')}</button></>}>
+      footer={<><button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button><button onClick={() => save(true)} disabled={saving || draft.blocked || !date} className="btn-ghost">{lang === 'ar' ? 'حفظ وإضافة علاج آخر' : 'Save and add another'}</button><button onClick={() => save()} disabled={saving || draft.blocked || !date} className="btn-primary">{t('common.save')}</button></>}>
       <DraftNotice draft={draft} />
       <fieldset disabled={saving || draft.blocked} className="space-y-3">
         <Field label={t('settings.treatment')}>
@@ -208,7 +210,7 @@ function AddProcedureModal({ patient, onClose }) {
               </select>
             </Field>
           )}
-          <Field label={`${t('chart.price')} (${currency})`} hint={lang === 'ar' ? 'يمكن التعديل لمنح خصم' : 'editable for discount'}>
+          <Field label={`${t('chart.price')} (${currency})`} hint={lang === 'ar' ? 'السعر الأصلي للعلاج؛ خصم الإدارة متاح في ملخص المجموع' : 'Original treatment price; administration discounts are available in the totals summary'}>
             <input type="number" className="input" value={price} onChange={(e) => setPrice(e.target.value)} />
           </Field>
         </div>

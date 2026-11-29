@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import AdministrationDiscount from './AdministrationDiscount'
 import { Plus, Trash2, Wallet, Receipt } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
 import { useStore } from '../../context/StoreContext'
@@ -18,6 +19,7 @@ export default function PaymentsPanel({ patient }) {
 
   return (
     <div className="space-y-4">
+      <AdministrationDiscount patient={patient} />
       {patient.importSource && <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{bal.unknown || bal.currencyMismatch
         ? (lang === 'ar' ? 'الرصيد السابق يحتاج مراجعة من صفحة نظرة عامة. الأرقام أدناه للبيانات المؤكدة فقط.' : 'Review the previous balance in Overview. Figures below include confirmed data only.')
         : (lang === 'ar' ? `يشمل المتبقي رصيدًا سابقًا قدره ${money(bal.opening,currency)}، وهو ليس دفعة أو إيرادًا جديدًا.` : `Outstanding balance includes ${money(bal.opening,currency)} brought forward, not a new payment or revenue.`)}</div>}

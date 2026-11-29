@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { recordDiscount, roundMoney } from '../lib/treatmentBilling'
 import { motion } from 'framer-motion'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell,
@@ -37,7 +38,10 @@ function ReportsInner() {
   const newPatients = useMemo(() => patients.filter((p) => inMonth(p.createdAt)), [patients, start, end])
 
   const revenue = monthPayments.reduce((s, p) => s + p.amount, 0)
-  const billed = monthRecords.reduce((s, r) => s + (r.price || 0), 0)
+  const patientById = new Map(patients.map(p => [p.id, p]))
+  const discounts = roundMoney(monthRecords.reduce((s, r) => s + recordDiscount(patientById.get(r.patientId), r, currency), 0))
+  const grossBilled = roundMoney(monthRecords.reduce((s, r) => s + (Number(r.price) || 0), 0))
+  const billed = roundMoney(grossBilled - discounts)
   const patientsSeen = new Set(monthAppts.map((a) => a.patientId)).size
   const collectionRate = billed > 0 ? Math.round((revenue / billed) * 100) : 0
 
@@ -80,6 +84,7 @@ function ReportsInner() {
 
   return (
     <div className="space-y-6">
+      {discounts > 0 && <div className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800">{lang === 'ar' ? 'أجور العلاجات المنجزة: ' : 'Completed treatment fees: '}{money(grossBilled, currency)} · {lang === 'ar' ? 'خصم الإدارة: ' : 'Administration discounts: '}{money(discounts, currency)} · {lang === 'ar' ? 'الصافي: ' : 'Net: '}{money(billed, currency)}<p className="mt-1 text-xs">{lang === 'ar' ? 'الإيرادات هي الدفعات المقبوضة فعليًا؛ لا يُخصم منها الخصم مرة أخرى.' : 'Revenue is actual payments received; discounts are not deducted again.'}</p></div>}
       <PageHero
         icon={<BarChart3 size={22} />}
         title={t('nav.reports')}
