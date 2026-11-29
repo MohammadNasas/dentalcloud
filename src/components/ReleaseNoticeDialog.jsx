@@ -12,7 +12,7 @@ export default function ReleaseNoticeDialog({ open, onClose, onExplore, lang = '
   }, [open])
   const features = [
     [Layers, L('أكثر من علاج للسن نفسه','Multiple treatments per tooth'), L('عصب وتلبيسة، أو حشوة وتبييض: كل علاج بسعره وحالته، مع عدد العلاجات على مخطط الأسنان.','Root canal and crown, or filling and whitening: separate prices and statuses, with treatment counts on the chart.')],
-    [Percent, L('خصم الإدارة','Administration discount'), L('اعتمد مبلغًا أو نسبة على العلاجات الحالية، وشاهد الصافي في حساب المريض والتقارير.','Approve an amount or percentage on current treatments and see net fees in patient balances and reports.')],
+    [Percent, L('خصم الطبيب','Doctor discount'), L('اعتمد مبلغًا أو نسبة على العلاجات الحالية، وشاهد الصافي في حساب المريض والتقارير.','Approve an amount or percentage on current treatments and see net fees in patient balances and reports.')],
     [FolderOpen, L('الأصل محفوظ معك','Keep the original'), L('راجع شرائح الفحص من ملف المريض على الموقع والتطبيق، ونزّل ملفات DICOM الأصلية عند الحاجة.','Review study frames in the patient file on web and desktop, and download original DICOM files when needed.')],
   ]
   return (

@@ -253,7 +253,7 @@ function buildPatientSections(patient, ctx, lang, { pageBreakBefore } = {}) {
   }
   if (bal.discount > 0) {
     out.push(kv(lang === 'ar' ? 'الأجور قبل الخصم' : 'Fees before discount', `${bal.grossFees} ${currency}`, lang))
-    out.push(kv(lang === 'ar' ? 'خصم الإدارة' : 'Administration discount', `${bal.discount} ${currency}`, lang))
+    out.push(kv(lang === 'ar' ? 'خصم الطبيب' : 'Doctor discount', `${bal.discount} ${currency}`, lang))
   }
   out.push(kv(lang === 'ar' ? 'إجمالي الأجور' : 'Total fees', `${bal.fees} ${currency}`, lang))
   out.push(kv(lang === 'ar' ? 'المدفوع' : 'Paid', `${bal.paid} ${currency}`, lang))

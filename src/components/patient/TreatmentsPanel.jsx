@@ -210,7 +210,7 @@ function AddProcedureModal({ patient, onClose }) {
               </select>
             </Field>
           )}
-          <Field label={`${t('chart.price')} (${currency})`} hint={lang === 'ar' ? 'السعر الأصلي للعلاج؛ خصم الإدارة متاح في ملخص المجموع' : 'Original treatment price; administration discounts are available in the totals summary'}>
+          <Field label={`${t('chart.price')} (${currency})`} hint={lang === 'ar' ? 'السعر الأصلي للعلاج؛ خصم الطبيب متاح في ملخص المجموع' : 'Original treatment price; doctor discounts are available in the totals summary'}>
             <input type="number" className="input" value={price} onChange={(e) => setPrice(e.target.value)} />
           </Field>
         </div>

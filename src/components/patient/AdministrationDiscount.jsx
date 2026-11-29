@@ -19,13 +19,13 @@ export default function AdministrationDiscount({ patient }) {
   if (patientReadOnly) return null
   return <section className="card p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2 font-bold text-ink-700"><Percent size={17} className="text-brand-600" />{ar ? 'خصم الإدارة' : 'Administration discount'}</div>
+      <div className="flex items-center gap-2 font-bold text-ink-700"><Percent size={17} className="text-brand-600" />{ar ? 'خصم الطبيب' : 'Doctor discount'}</div>
       <button className="btn-ghost !py-1.5 text-xs" disabled={readOnly || demoMode} onClick={() => setEditing(true)}><Pencil size={14} />{saved ? (ar ? 'تعديل الخصم' : 'Edit discount') : (ar ? 'إضافة خصم' : 'Add discount')}</button>
     </div>
     <div className="mt-3 grid grid-cols-3 gap-2 text-center">
       {[
         [ar ? 'قبل الخصم' : 'Before discount', totals.grossFees],
-        [ar ? 'خصم الإدارة' : 'Discount', totals.discount],
+        [ar ? 'خصم الطبيب' : 'Discount', totals.discount],
         [ar ? 'الصافي المطلوب' : 'Net fees', totals.fees],
       ].map(([label, amount], i) => <div key={label} className={i === 2 ? 'rounded-xl bg-brand-50 p-2 text-brand-800' : 'p-2 text-ink-600'}><p className="text-[11px]">{label}</p><p className="mt-1 font-bold">{money(amount, currency)}</p></div>)}
     </div>
@@ -61,7 +61,7 @@ function DiscountEditor({ patient, records, currency, updatePatient, currentUser
       } catch { setError(ar ? 'تعذر حفظ الخصم. حاول مجددًا.' : 'Could not save the discount. Please retry.') }
     })
   }
-  return <Modal open size="md" title={ar ? 'اعتماد خصم الإدارة' : 'Approve administration discount'} onClose={() => { if (!saving) onClose() }}
+  return <Modal open size="md" title={ar ? 'اعتماد خصم الطبيب' : 'Approve doctor discount'} onClose={() => { if (!saving) onClose() }}
     footer={<><button className="btn-ghost" disabled={saving} onClick={onClose}>{ar ? 'إلغاء' : 'Cancel'}</button><button className="btn-primary" disabled={saving || invalid || value === ''} onClick={save}><Check size={16} />{saving ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : (ar ? 'اعتماد الخصم' : 'Approve discount')}</button></>}>
     <fieldset disabled={saving} className="space-y-4">
       <p className="text-sm leading-6 text-ink-500">{ar ? 'يُطبّق على العلاجات الحالية فقط، ولا يشمل الرصيد السابق أو العلاجات التي تضيفها لاحقًا. أدخل صفرًا لإلغاء الخصم.' : 'Applies only to current treatments, excluding opening balances and future treatments. Enter zero to remove the discount.'}</p>
