@@ -37,6 +37,7 @@ export default function Tooth({ tooth, display, selected, onClick, size = 38, la
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={Boolean(selected)}
       className="group flex flex-col items-center"
       style={{ width: S + 6 }}
       title={description ? (label ?? tooth.label) + ': ' + description : tooth.names?.en}
