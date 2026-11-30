@@ -10,6 +10,14 @@ export function createMultiToothTreatment(toothIds, details, genId) {
   return ids.map(toothId => ({ ...structuredClone(details), id: genId(), toothId }))
 }
 
+export function createMultiTreatmentPlan(toothIds, treatments, common, genId) {
+  if (!treatments.length) throw Error('invalid_treatment_batch')
+  return treatments.flatMap(treatment => {
+    const { key, ...details } = treatment
+    return createMultiToothTreatment(toothIds, { ...details, ...common, kind: 'treatment', price: Number(details.price) }, genId)
+  })
+}
+
 export async function saveMultiToothTreatment({ records, completed = [], save, isCurrent = () => true, checkpoint = async () => {} }) {
   const done = new Set(completed)
   for (const record of records) {

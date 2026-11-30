@@ -1,10 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMultiToothTreatment, saveMultiToothTreatment } from '../src/lib/multiToothTreatment.js'
+import { createMultiToothTreatment, createMultiTreatmentPlan, saveMultiToothTreatment } from '../src/lib/multiToothTreatment.js'
 import { treatmentTotals } from '../src/lib/treatmentBilling.js'
 
 const details = { patientId: 'patient', doctorId: 'doctor', dentition: 'permanent', kind: 'treatment', itemKey: 'filling', price: 25, surfaces: ['mesial'], status: 'planned', date: '2026-11-30T12:00:00.000Z' }
 const make = (ids = ['16', '15', '16', '14']) => { let id = 0; return createMultiToothTreatment(ids, details, () => `record-${++id}`) }
+
+test('several treatments form independent tooth/treatment pairs with per-treatment prices and surfaces', () => {
+  const treatments = [
+    { key: 'composite', itemKey: 'composite', price: '25', surfaces: ['mesial'] },
+    { key: 'rct', itemKey: 'rct', price: '100', surfaces: [] },
+    { key: 'crown', itemKey: 'crown', price: '200', surfaces: [] },
+  ]
+  const common = { patientId: 'patient', doctorId: 'doctor', dentition: 'permanent', status: 'done', date: details.date }
+  let id = 0
+  const batch = createMultiTreatmentPlan(['16', '17'], treatments, common, () => `pair-${++id}`)
+  assert.equal(batch.length, 6)
+  assert.equal(new Set(batch.map(r => r.id)).size, 6)
+  assert.equal(treatmentTotals({}, batch, 'JOD').fees, 650)
+  assert.ok(batch.every(r => r.patientId === 'patient' && r.status === 'done' && !Object.hasOwn(r, 'key')))
+  batch[0].surfaces.push('distal')
+  assert.deepEqual(batch[1].surfaces, ['mesial'])
+  assert.deepEqual(batch[2].surfaces, [])
+  const withoutCrown = createMultiTreatmentPlan(['16', '17'], treatments.filter(t => t.key !== 'crown'), common, () => `pair-${++id}`)
+  assert.equal(withoutCrown.length, 4)
+  assert.equal(treatmentTotals({}, withoutCrown, 'JOD').fees, 250)
+  assert.throws(() => createMultiTreatmentPlan(['16'], [], common, () => 'id'), /invalid_treatment_batch/)
+  assert.throws(() => createMultiTreatmentPlan(['16'], [{ ...treatments[0], price: 'bad' }], common, () => 'id'), /invalid_treatment_batch/)
+})
 
 test('a multi-tooth treatment creates independent per-tooth fees without replacing prior treatments', async () => {
   const batch = make()

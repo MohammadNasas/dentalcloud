@@ -4,8 +4,8 @@ import DraftNotice from '../DraftNotice'
 import { backend } from '../../lib/backend'
 import { useSaveAction } from '../../lib/useSaveAction'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createMultiToothTreatment, saveMultiToothTreatment } from '../../lib/multiToothTreatment'
-import { Plus, Trash2, Printer, Stethoscope, Layers, Eye, ClipboardList, CheckCircle2, Pencil, Save } from 'lucide-react'
+import { createMultiTreatmentPlan, saveMultiToothTreatment } from '../../lib/multiToothTreatment'
+import { Plus, Trash2, Printer, Stethoscope, Layers, Eye, ClipboardList, CheckCircle2, Pencil, Save, X } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
 import { useStore } from '../../context/StoreContext'
 import { chartRows, getTooth, SURFACE_KEYS, SURFACES, toothLabel, bilingual, NUMBERING_SYSTEMS } from '../../lib/teeth'
@@ -209,7 +209,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
   const customInputRef = useRef(null)
   const draft = useFormDraft('tooth:' + patient.id + ':' + dentition + ':' + (multiple ? 'batch:' + batchIds.join('-') : toothId), () => ({
     draftId: backend.genId('toothRecord'),
-    itemKey: !multiple && viewMode === 'condition' ? 'caries' : TREATMENT_KEYS[0],
+    itemKey: multiple ? '' : viewMode === 'condition' ? 'caries' : TREATMENT_KEYS[0],
     customLabel: '',
     surfaces: [],
     cariesClass: '',
@@ -218,6 +218,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
     doctorId: currentUser?.id,
     price: '',
     notes: '',
+    selectedTreatments: null,
     batchRecords: null,
     batchCompleted: []
   }))
@@ -255,7 +256,37 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
   const needsSurfaces = item?.scope === 'surface'
   const isTreatment = isCustomPrice ? true : isOther ? itemKey === 'otherTreatment' : item?.kind === 'treatment'
 
+  // Null preserves an older, unsaved single-treatment batch draft.
+  const selectedTreatments = draft.value.selectedTreatments ?? (multiple && itemKey && itemKey !== 'otherTreatment' ? [{
+    key: itemKey, itemKey: isCustomPrice ? 'other' : itemKey, kind: 'treatment',
+    label: isCustomPrice ? customPrices.find(p => p.key === itemKey) : undefined,
+    price, surfaces, cariesClass,
+  }] : [])
+  const setTreatments = value => draft.setField('selectedTreatments', value)
+  const treatmentName = entry => recordName(entry, lang)
+  const totalPerTooth = selectedTreatments.reduce((sum, entry) => sum + (Number(entry.price) || 0), 0)
+  const invalidSelection = !selectedTreatments.length || selectedTreatments.some(entry => !Number.isFinite(Number(entry.price)) || Number(entry.price) < 0)
+  function selectTreatment(key, custom) {
+    if (selectedTreatments.some(entry => entry.key === key)) return
+    const catalogPrice = (clinic?.prices || []).find(p => p.key === key)
+    setTreatments([...selectedTreatments, { key, itemKey: custom ? 'other' : key, kind: 'treatment',
+      label: custom ? { ar: custom.ar || custom.en, en: custom.en || custom.ar } : undefined,
+      price: catalogPrice && can('priceCatalog') ? String(catalogPrice.price) : '', surfaces: [], cariesClass: '',
+    }])
+  }
+  function updateSelected(key, patch) {
+    setTreatments(selectedTreatments.map(entry => entry.key === key ? { ...entry, ...patch } : entry))
+  }
+  function addCustomTreatment() {
+    if (!customLabel.trim() || saving || draft.blocked || batchLocked) return
+    setTreatments([...selectedTreatments, { key: backend.genId('selection'), itemKey: 'other', kind: 'treatment',
+      label: { ar: customLabel.trim(), en: customLabel.trim() }, price: '', surfaces: [], cariesClass: '',
+    }])
+    setCustomLabel('')
+  }
+
   function pickItem(k) {
+    if (multiple) { selectTreatment(k); return }
     setItemKey(k)
     const it = DENTAL_ITEMS[k]
     if (it.kind === 'treatment') {
@@ -265,11 +296,13 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
     if (it.scope !== 'surface') { setSurfaces([]); setCariesClass('') }
   }
   function pickCustomPrice(priceItem) {
+    if (multiple) { selectTreatment(priceItem.key, priceItem); return }
     setItemKey(priceItem.key)
     setPrice(String(priceItem.price || ''))
     setSurfaces([]); setCariesClass(''); setCustomLabel('')
   }
   function pickOther(kind) {
+    if (multiple) setTreatments(selectedTreatments)
     setItemKey(kind === 'treatment' ? 'otherTreatment' : 'otherCondition')
     setSurfaces([]); setCariesClass(''); setPrice('')
   }
@@ -285,9 +318,9 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
 
   function save() { return runSave(async () => {
     if (patientReadOnly || draft.blocked) return
-    if (!date || Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))) return
+    if (!date || (multiple ? (!batchLocked && invalidSelection) : (Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))))) return
     let details
-    if (batchLocked) {
+    if (batchLocked || multiple) {
       // A retry uses the frozen records even if the price catalog changed.
       details = {}
     } else if (isCustomPrice) {
@@ -307,8 +340,8 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
     if (multiple) {
       const requestScope = scope
       const isCurrent = () => alive.current && latestScope.current === requestScope
-      const batch = draft.value.batchRecords || createMultiToothTreatment(batchIds, {
-        patientId: patient.id, dentition, status, date: new Date(date + 'T12:00:00').toISOString(), doctorId, notes, ...details,
+      const batch = draft.value.batchRecords || createMultiTreatmentPlan(batchIds, selectedTreatments, {
+        patientId: patient.id, dentition, status, date: new Date(date + 'T12:00:00').toISOString(), doctorId, notes,
       }, () => backend.genId('toothRecord'))
       if (!draft.value.batchRecords) draft.setField('batchRecords', batch)
       await draft.flush()
@@ -338,7 +371,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
       open
       onClose={() => { if (!saving) onClose() }}
       size="lg"
-      title={multiple ? (lang === 'ar' ? 'علاج الأسنان المحددة (' + batchIds.length + ')' : 'Treat ' + batchIds.length + ' teeth') : `${t('chart.tooth')} ${toothLabel(tooth, numbering)} — ${bilingual(tooth?.names, lang)}`}
+      title={multiple ? (lang === 'ar' ? 'علاج الأسنان المحددة (' + batchIds.length + ')' : 'Treat selected teeth (' + batchIds.length + ')') : `${t('chart.tooth')} ${toothLabel(tooth, numbering)} — ${bilingual(tooth?.names, lang)}`}
       icon={<span className="text-lg">🦷</span>}
     >
       {!batchLocked && <DraftNotice draft={draft} />}
@@ -347,8 +380,19 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
         {multiple ? <div className="space-y-3">
           <p className="text-sm font-bold text-ink-700">{lang === 'ar' ? 'الأسنان المحددة' : 'Selected teeth'}</p>
           <div className="flex flex-wrap gap-2" dir="ltr">{batchIds.map(id => <span key={id} className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{toothLabel(getTooth(id), numbering)}{numbering !== 'fdi' && <small className="ms-1 text-ink-400">FDI {id}</small>}</span>)}</div>
-          <p className="text-xs leading-6 text-ink-500">{lang === 'ar' ? 'سيُضاف العلاج نفسه لكل سن، بسجل مستقل دون تغيير العلاجات السابقة. السعر المدخل لكل سن؛ والأسطح المختارة تنطبق على الجميع.' : 'The same treatment is added as a separate record for each tooth. Existing treatments remain. Price is per tooth; selected surfaces apply to every tooth.'}</p>
-          <div className="rounded-xl bg-ink-50 p-3 text-sm"><p>{lang === 'ar' ? 'عدد الأسنان: ' : 'Teeth: '}{batchIds.length}</p><p className="mt-2 font-bold">{lang === 'ar' ? 'المجموع قبل الخصم: ' : 'Total before discount: '}{money((Number(price) || 0) * batchIds.length, currency)}</p></div>
+          <p className="text-xs leading-6 text-ink-500">{lang === 'ar' ? 'اختر العلاجات المطلوبة. تُضاف كل العلاجات المحددة لكل سن بسجلات مستقلة، والأسعار لكل سن.' : 'Choose treatments below. Every selected treatment is added to each tooth as a separate record. Prices are per tooth.'}</p>
+          <div className="rounded-xl bg-ink-50 p-3 text-sm"><p>{lang === 'ar' ? 'عدد الأسنان: ' : 'Teeth: '}{batchIds.length}</p><p className="mt-2 font-bold">{lang === 'ar' ? 'المجموع قبل الخصم: ' : 'Total before discount: '}{money(totalPerTooth * batchIds.length, currency)}</p></div>
+          <fieldset disabled={batchLocked} className="space-y-2">
+            <p className="text-xs font-bold text-ink-600">{lang === 'ar' ? 'العلاجات المختارة' : 'Selected treatments'} ({selectedTreatments.length})</p>
+            {!selectedTreatments.length && <p className="rounded-xl bg-ink-50 p-3 text-xs text-ink-400">{lang === 'ar' ? 'اضغط على العلاجات أعلاه لإضافتها إلى القائمة.' : 'Click treatments above to add them to the list.'}</p>}
+            <div className="max-h-64 space-y-2 overflow-y-auto pe-1">{selectedTreatments.map(entry => <div key={entry.key} className="rounded-xl border border-ink-100 bg-white p-3">
+              <div className="flex items-start gap-2"><span className="flex-1 text-xs font-bold text-ink-700">{treatmentName(entry)}</span><button type="button" className="rounded p-1 text-ink-400 hover:bg-rose-50 hover:text-rose-600" aria-label={(lang === 'ar' ? 'إزالة ' : 'Remove ') + treatmentName(entry)} onClick={() => setTreatments(selectedTreatments.filter(value => value.key !== entry.key))}><X size={15}/></button></div>
+              <label className="mt-2 flex items-center justify-between gap-2 text-xs text-ink-500">{lang === 'ar' ? 'السعر لكل سن' : 'Price per tooth'} ({currency})<input type="number" min="0" step="any" className="input !w-28 !py-1" aria-label={(lang === 'ar' ? 'سعر ' : 'Price: ') + treatmentName(entry)} value={entry.price} placeholder="0" onChange={e => updateSelected(entry.key, { price: e.target.value })}/></label>
+              {DENTAL_ITEMS[entry.itemKey]?.scope === 'surface' && <div className="mt-2 flex flex-wrap gap-1 items-center"><span className="text-xs text-ink-400">{t('chart.surfaces')}:</span>{SURFACE_KEYS.map(surface => <button key={surface} type="button" aria-label={treatmentName(entry) + ': ' + SURFACES[surface].short} aria-pressed={entry.surfaces.includes(surface)} className={cx('h-6 w-6 rounded text-xs', entry.surfaces.includes(surface) ? 'bg-brand-500 text-white' : 'bg-ink-50 text-ink-500')} onClick={() => updateSelected(entry.key, { surfaces: entry.surfaces.includes(surface) ? entry.surfaces.filter(s => s !== surface) : [...entry.surfaces, surface], cariesClass: '' })}>{SURFACES[surface].short}</button>)}
+                <label className="ms-auto text-xs text-ink-500">{t('chart.cariesClass')}<select className="ms-1 rounded border border-ink-200 p-1" value={entry.cariesClass || ''} onChange={e => updateSelected(entry.key, { cariesClass: e.target.value, surfaces: CARIES_CLASSES[e.target.value]?.surfaces || entry.surfaces })}><option value="">—</option>{Object.keys(CARIES_CLASSES).map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+              </div>}
+            </div>)}</div>
+          </fieldset>
         </div> : <div>
           <p className="mb-2 text-xs font-bold text-ink-500">{t('chart.toothHistory')} · {records.filter(r => r.kind === 'treatment').length} {lang === 'ar' ? 'علاجات' : 'treatments'}</p>
           <p className="mb-3 text-xs leading-5 text-ink-400">{lang === 'ar' ? 'كل علاج محفوظ بسعره وحالته وتاريخه، دون استبدال العلاج السابق.' : 'Each treatment keeps its own price, status and date without replacing previous treatments.'}</p>
@@ -383,12 +427,12 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
             <p className="label">{t('chart.treatment')}</p>
             <div className="flex flex-wrap gap-1.5">
               {TREATMENT_KEYS.map((k) => (
-                <ItemChip key={k} k={k} active={itemKey === k} onClick={() => pickItem(k)} lang={lang} />
+                <ItemChip key={k} k={k} active={multiple ? selectedTreatments.some(entry => entry.key === k) : itemKey === k} onClick={() => pickItem(k)} lang={lang} />
               ))}
               {customPrices.map((p) => (
                 <button key={p.key} onClick={() => pickCustomPrice(p)}
                   className={cx('inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-semibold transition-all',
-                    itemKey === p.key ? 'border-violet-400 bg-violet-50 text-violet-700 ring-2 ring-violet-400/20' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300')}>
+                    (multiple ? selectedTreatments.some(entry => entry.key === p.key) : itemKey === p.key) ? 'border-violet-400 bg-violet-50 text-violet-700 ring-2 ring-violet-400/20' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300')}>
                   <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
                   {lang === 'ar' ? (p.ar || p.en) : (p.en || p.ar)}
                 </button>
@@ -406,10 +450,10 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
                   value={customLabel}
                   autoFocus
                   onChange={(e) => setCustomLabel(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); multiple ? addCustomTreatment() : save() } }}
                   placeholder={lang === 'ar' ? 'اكتب الاسم واضغط Enter…' : 'Type a name and press Enter…'}
                 />
-                <button type="button" onClick={save} disabled={!customLabel.trim()}
+                <button type="button" onClick={multiple ? addCustomTreatment : save} disabled={!customLabel.trim()}
                   className="btn-primary shrink-0 !px-3.5" title={lang === 'ar' ? 'إضافة' : 'Add'}>
                   <Plus size={18} />
                 </button>
@@ -417,7 +461,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
             </Field>
           )}
 
-          {needsSurfaces && (
+          {!multiple && needsSurfaces && (
             <div className="space-y-2 rounded-xl bg-ink-50 p-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-bold text-ink-500">{t('chart.surfaces')}:</span>
@@ -442,6 +486,8 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
             </div>
           )}
 
+
+
           <div className="grid grid-cols-2 gap-2">
             <Field label={t('common.status')}>
               <Segmented size="sm" value={status} onChange={setStatus}
@@ -460,7 +506,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
                 </select>
               </Field>
             )}
-            {isTreatment && (
+            {!multiple && isTreatment && (
               <Field label={`${multiple ? (lang === 'ar' ? 'السعر لكل سن' : 'Price per tooth') : t('chart.price')} (${currency})`}>
                 <input type="number" className="input !py-1.5" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
               </Field>
@@ -472,9 +518,9 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
           </Field>
 
           </fieldset>
-          {batchLocked && <p role="status" className="text-xs text-ink-500">{lang === 'ar' ? 'تم تأكيد حفظ ' : 'Confirmed saved: '}{completedCount} / {batchIds.length}{lang === 'ar' ? ' — الاستكمال يحفظ المتبقي بدون تكرار.' : ' — resume saves the remaining teeth without duplicates.'}</p>}
-          {batchError && <p role="alert" className="text-xs text-rose-600">{lang === 'ar' ? 'لم يكتمل حفظ جميع الأسنان. تحقق من الاتصال واضغط استكمال الحفظ.' : 'Not all teeth were saved. Check your connection and resume saving.'}</p>}
-          <button onClick={save} disabled={!date || (isOther && !customLabel.trim()) || Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))} className="btn-primary w-full"><Plus size={16} /> {multiple ? (batchLocked ? (lang === 'ar' ? 'استكمال الحفظ' : 'Resume saving') : (lang === 'ar' ? 'حفظ العلاج للأسنان المحددة' : 'Save treatment to selected teeth')) : (lang === 'ar' ? 'حفظ وإضافة علاج آخر' : 'Save and add another')}</button>
+          {batchLocked && <p role="status" className="text-xs text-ink-500">{lang === 'ar' ? 'تم تأكيد حفظ ' : 'Confirmed saved: '}{completedCount} / {draft.value.batchRecords?.length || 0}{lang === 'ar' ? ' سجل — الاستكمال يحفظ المتبقي بدون تكرار.' : ' — resume saves the remaining records without duplicates.'}</p>}
+          {batchError && <p role="alert" className="text-xs text-rose-600">{lang === 'ar' ? 'لم يكتمل حفظ جميع العلاجات. تحقق من الاتصال واضغط استكمال الحفظ.' : 'Not all treatments were saved. Check your connection and resume saving.'}</p>}
+          <button onClick={save} disabled={!date || (multiple ? (!batchLocked && invalidSelection) : ((isOther && !customLabel.trim()) || Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))))} className="btn-primary w-full"><Plus size={16} /> {multiple ? (batchLocked ? (lang === 'ar' ? 'استكمال الحفظ' : 'Resume saving') : (lang === 'ar' ? 'حفظ كل العلاجات المحددة' : 'Save all selected treatments')) : (lang === 'ar' ? 'حفظ وإضافة علاج آخر' : 'Save and add another')}</button>
           {savedName && <p role="status" className="text-xs leading-5 text-brand-700">{lang === 'ar' ? 'تم حفظ ' + savedName + '. اختر العلاج التالي للسن نفسه.' : savedName + ' saved. Select the next treatment for this tooth.'}</p>}
         </div>}
       </fieldset>
