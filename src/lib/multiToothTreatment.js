@@ -1,8 +1,10 @@
 import { getTooth } from './teeth.js'
+import { normalizeTreatmentRecord } from './treatmentStatus.js'
 
 // Freeze one record per tooth before the first write. Retries keep the same IDs,
 // including when a server saved a record but its acknowledgement was lost.
 export function createMultiToothTreatment(toothIds, details, genId) {
+  details = normalizeTreatmentRecord(details)
   const ids = [...new Set(toothIds)].sort()
   if (!ids.length || ids.length > 32 || details.kind !== 'treatment'
     || !Number.isFinite(details.price) || details.price < 0

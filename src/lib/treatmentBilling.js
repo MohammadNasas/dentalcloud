@@ -1,6 +1,8 @@
+import { isPreviousTreatment } from './treatmentStatus.js'
+
 // Amounts use three decimal places, matching the existing patient ledger (JOD).
 export const roundMoney = value => Math.round((Number(value) || 0) * 1000) / 1000
-const fee = record => Math.max(0, Number.isFinite(Number(record.price)) ? Number(record.price) : 0)
+const fee = record => isPreviousTreatment(record) ? 0 : Math.max(0, Number.isFinite(Number(record.price)) ? Number(record.price) : 0)
 
 // Freeze a discount against the treatments approved today. Later visits keep their
 // full price; deleting a treatment never transfers its discount to another visit.

@@ -54,13 +54,13 @@ export default function Timeline({ patient }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Icon size={15} style={{ color: e.color }} />
                   <span className="font-bold text-ink-800">{e.title}</span>
-                  {e.status && <Badge color={e.status === 'done' || e.status === 'completed' ? 'green' : 'amber'}>{e.status === 'done' || e.status === 'completed' ? t('chart.done') : t('chart.planned')}</Badge>}
-                  {e.price > 0 && <Badge color="brand">{money(e.price, currency)}</Badge>}
+                  {e.status && <Badge color={e.status === 'previous' ? 'blue' : e.status === 'done' || e.status === 'completed' ? 'green' : 'amber'}>{e.status === 'previous' ? t('chart.previous') : e.status === 'done' || e.status === 'completed' ? t('chart.done') : t('chart.planned')}</Badge>}
+                  {e.status !== 'previous' && e.price > 0 && <Badge color="brand">{money(e.price, currency)}</Badge>}
                   <span className="ms-auto text-xs text-ink-400">{e.time ? `${fmtDate(e.date, lang)} · ${fmtTime(e.date, lang)}` : fmtDate(e.date, lang)}</span>
                 </div>
                 {e.sub && <p className="mt-0.5 text-sm text-ink-500">{e.sub}</p>}
                 {e.notes && <p className="mt-0.5 text-sm text-ink-400">{e.notes}</p>}
-                {doc && <p className="mt-0.5 text-xs font-semibold" style={{ color: doc.color }}>{t('chart.performedBy')} {lang === 'ar' ? doc.nameAr : doc.name}</p>}
+                {doc && <p className="mt-0.5 text-xs font-semibold" style={{ color: doc.color }}>{t(e.status === 'previous' ? 'chart.recordedBy' : 'chart.performedBy')} {lang === 'ar' ? doc.nameAr : doc.name}</p>}
               </div>
             )
           })}

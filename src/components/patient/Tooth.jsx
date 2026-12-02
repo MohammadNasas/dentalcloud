@@ -27,7 +27,7 @@ export default function Tooth({ tooth, display, selected, onClick, size = 38, la
     const surf = region[pos]
     const sc = display?.surfaceColors?.[surf]
     if (!sc) return { fill: '#ffffff', opacity: 1 }
-    return { fill: sc.color, opacity: sc.status === 'done' ? 1 : 0.4 }
+    return { fill: sc.color, opacity: sc.status === 'done' || sc.status === 'previous' ? 1 : 0.4 }
   }
 
   const whole = display?.wholeColor
@@ -64,7 +64,7 @@ export default function Tooth({ tooth, display, selected, onClick, size = 38, la
               <motion.rect
                 key={whole + (display.wholeStatus || '')}
                 x={0} y={0} width={S} height={S} rx={3} fill={whole}
-                fillOpacity={display.wholeStatus === 'done' ? 0.28 : 0.14}
+                fillOpacity={display.wholeStatus === 'done' || display.wholeStatus === 'previous' ? 0.28 : 0.14}
                 stroke={whole} strokeWidth={1.6}
                 initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 18 }} style={popOrigin} />

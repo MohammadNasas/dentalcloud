@@ -1,3 +1,4 @@
+import { treatmentProgress } from '../../lib/treatmentStatus.js'
 import { AlertTriangle, Sparkles, Activity, Pill, ShieldAlert, ArrowUpRight, Grid3x3 } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
 import { useStore } from '../../context/StoreContext'
@@ -46,8 +47,7 @@ export default function Overview({ patient, onTab }) {
   const recent = [...records].filter((r) => r.toothId !== '0' || r.itemKey)
     .sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5)
 
-  const totalTx = records.length
-  const doneTx = records.filter((r) => r.status === 'done').length
+  const { total: totalTx, done: doneTx } = treatmentProgress(records)
   const txPct = totalTx ? Math.round((doneTx / totalTx) * 100) : 0
 
   return (
@@ -104,7 +104,7 @@ export default function Overview({ patient, onTab }) {
                 <div key={r.id} className="flex items-center gap-3 px-5 py-2.5">
                   <span className="h-3 w-3 shrink-0 rounded" style={{ background: it?.color || '#cbd5e1' }} />
                   <span className="flex-1 text-sm font-semibold text-ink-700">{it?.[lang] || r.itemKey}</span>
-                  <Badge color={r.status === 'done' ? 'green' : 'amber'}>{r.status === 'done' ? t('chart.done') : t('chart.planned')}</Badge>
+                  <Badge color={r.status === 'previous' ? 'blue' : r.status === 'done' ? 'green' : 'amber'}>{r.status === 'previous' ? t('chart.previous') : r.status === 'done' ? t('chart.done') : t('chart.planned')}</Badge>
                   <span className="text-xs text-ink-400">{fmtDate(r.date, lang)}</span>
                 </div>
               )

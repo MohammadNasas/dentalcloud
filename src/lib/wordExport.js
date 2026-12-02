@@ -217,9 +217,9 @@ function buildPatientSections(patient, ctx, lang, { pageBreakBefore } = {}) {
           tooth,
           item ? L(item, lang) : r.itemKey,
           r.kind === 'condition' ? (lang === 'ar' ? 'حالة' : 'Condition') : (lang === 'ar' ? 'علاج' : 'Treatment'),
-          r.status === 'done' ? (lang === 'ar' ? 'منجز' : 'Done') : (lang === 'ar' ? 'مخطط' : 'Planned'),
+          r.status === 'previous' ? (lang === 'ar' ? 'علاج سابق' : 'Previous treatment') : r.status === 'done' ? (lang === 'ar' ? 'منجز' : 'Done') : (lang === 'ar' ? 'مخطط' : 'Planned'),
           (lang === 'ar' ? doc?.nameAr : doc?.name) || '',
-          r.price ? `${r.price} ${currency}` : '',
+          r.status !== 'previous' && r.price ? `${r.price} ${currency}` : '',
         ]
       })
     out.push(table(

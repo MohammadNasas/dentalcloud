@@ -1,9 +1,11 @@
+import TreatmentStatusSelect from './TreatmentStatusSelect'
 import { useFormDraft } from '../../lib/useFormDraft'
 import AdministrationDiscount from './AdministrationDiscount'
 import DraftNotice from '../DraftNotice'
 import { backend } from '../../lib/backend'
 import { useSaveAction } from '../../lib/useSaveAction'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { matchesChartView } from '../../lib/treatmentStatus.js'
 import { createMultiTreatmentPlan, saveMultiToothTreatment } from '../../lib/multiToothTreatment'
 import { Plus, Trash2, Printer, Stethoscope, Layers, Eye, ClipboardList, CheckCircle2, Pencil, Save, X } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
@@ -20,15 +22,10 @@ import { fmtDate } from '../../lib/dates'
 import { money, cx } from '../../lib/utils'
 
 // viewMode: 'condition' = initial teeth status · 'plan' = planned treatments ·
-// 'done' = completed treatments.
+// 'done' = completed treatments · 'previous' = care received before this clinic.
 function computeDisplay(records, viewMode) {
   const relevant = records
-    .filter((r) => {
-      if (viewMode === 'condition') return r.kind === 'condition'
-      if (viewMode === 'plan') return r.kind === 'treatment' && r.status !== 'done'
-      if (viewMode === 'done') return r.kind === 'treatment' && r.status === 'done'
-      return false
-    })
+    .filter(r => matchesChartView(r, viewMode))
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
   const surfaceColors = {}
   let wholeColor = null, wholeStatus = null, missing = false
@@ -123,6 +120,7 @@ export default function DentalChart({ patient }) {
               { value: 'condition', label: lang === 'ar' ? 'الوضع الأول' : 'Initial', icon: <Eye size={14} /> },
               { value: 'plan', label: lang === 'ar' ? 'خطة العلاج' : 'Plan', icon: <ClipboardList size={14} /> },
               { value: 'done', label: lang === 'ar' ? 'المنجزة' : 'Done', icon: <CheckCircle2 size={14} /> },
+              { value: 'previous', label: t('chart.previous') },
             ]}
           />
         </div>
@@ -213,7 +211,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
     customLabel: '',
     surfaces: [],
     cariesClass: '',
-    status: viewMode === 'plan' || (multiple && viewMode === 'condition') ? 'planned' : 'done',
+    status: viewMode === 'previous' ? 'previous' : viewMode === 'plan' || (multiple && viewMode === 'condition') ? 'planned' : 'done',
     date: new Date().toISOString().slice(0, 10),
     doctorId: currentUser?.id,
     price: '',
@@ -264,8 +262,8 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
   }] : [])
   const setTreatments = value => draft.setField('selectedTreatments', value)
   const treatmentName = entry => recordName(entry, lang)
-  const totalPerTooth = selectedTreatments.reduce((sum, entry) => sum + (Number(entry.price) || 0), 0)
-  const invalidSelection = !selectedTreatments.length || selectedTreatments.some(entry => !Number.isFinite(Number(entry.price)) || Number(entry.price) < 0)
+  const totalPerTooth = status === 'previous' ? 0 : selectedTreatments.reduce((sum, entry) => sum + (Number(entry.price) || 0), 0)
+  const invalidSelection = !selectedTreatments.length || (status !== 'previous' && selectedTreatments.some(entry => !Number.isFinite(Number(entry.price)) || Number(entry.price) < 0))
   function selectTreatment(key, custom) {
     if (selectedTreatments.some(entry => entry.key === key)) return
     const catalogPrice = (clinic?.prices || []).find(p => p.key === key)
@@ -289,6 +287,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
     if (multiple) { selectTreatment(k); return }
     setItemKey(k)
     const it = DENTAL_ITEMS[k]
+    if (it.kind !== 'treatment' && status === 'previous') setStatus('done')
     if (it.kind === 'treatment') {
       const pr = (clinic?.prices || []).find((p) => p.key === k)
       setPrice(can('priceCatalog') && pr ? String(pr.price) : '')
@@ -303,6 +302,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
   }
   function pickOther(kind) {
     if (multiple) setTreatments(selectedTreatments)
+    if (kind !== 'treatment' && status === 'previous') setStatus('done')
     setItemKey(kind === 'treatment' ? 'otherTreatment' : 'otherCondition')
     setSurfaces([]); setCariesClass(''); setPrice('')
   }
@@ -318,7 +318,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
 
   function save() { return runSave(async () => {
     if (patientReadOnly || draft.blocked) return
-    if (!date || (multiple ? (!batchLocked && invalidSelection) : (Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))))) return
+    if (!date || (multiple ? (!batchLocked && invalidSelection) : (status !== 'previous' && (Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price))))))) return
     let details
     if (batchLocked || multiple) {
       // A retry uses the frozen records even if the price catalog changed.
@@ -387,7 +387,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
             {!selectedTreatments.length && <p className="rounded-xl bg-ink-50 p-3 text-xs text-ink-400">{lang === 'ar' ? 'اضغط على العلاجات أعلاه لإضافتها إلى القائمة.' : 'Click treatments above to add them to the list.'}</p>}
             <div className="max-h-64 space-y-2 overflow-y-auto pe-1">{selectedTreatments.map(entry => <div key={entry.key} className="rounded-xl border border-ink-100 bg-white p-3">
               <div className="flex items-start gap-2"><span className="flex-1 text-xs font-bold text-ink-700">{treatmentName(entry)}</span><button type="button" className="rounded p-1 text-ink-400 hover:bg-rose-50 hover:text-rose-600" aria-label={(lang === 'ar' ? 'إزالة ' : 'Remove ') + treatmentName(entry)} onClick={() => setTreatments(selectedTreatments.filter(value => value.key !== entry.key))}><X size={15}/></button></div>
-              <label className="mt-2 flex items-center justify-between gap-2 text-xs text-ink-500">{lang === 'ar' ? 'السعر لكل سن' : 'Price per tooth'} ({currency})<input type="number" min="0" step="any" className="input !w-28 !py-1" aria-label={(lang === 'ar' ? 'سعر ' : 'Price: ') + treatmentName(entry)} value={entry.price} placeholder="0" onChange={e => updateSelected(entry.key, { price: e.target.value })}/></label>
+              <label className="mt-2 flex items-center justify-between gap-2 text-xs text-ink-500">{lang === 'ar' ? 'السعر لكل سن' : 'Price per tooth'} ({currency})<input type="number" min="0" step="any" className="input !w-28 !py-1" aria-label={(lang === 'ar' ? 'سعر ' : 'Price: ') + treatmentName(entry)} disabled={status === 'previous'} value={status === 'previous' ? '0' : entry.price} placeholder="0" onChange={e => updateSelected(entry.key, { price: e.target.value })}/></label>
               {DENTAL_ITEMS[entry.itemKey]?.scope === 'surface' && <div className="mt-2 flex flex-wrap gap-1 items-center"><span className="text-xs text-ink-400">{t('chart.surfaces')}:</span>{SURFACE_KEYS.map(surface => <button key={surface} type="button" aria-label={treatmentName(entry) + ': ' + SURFACES[surface].short} aria-pressed={entry.surfaces.includes(surface)} className={cx('h-6 w-6 rounded text-xs', entry.surfaces.includes(surface) ? 'bg-brand-500 text-white' : 'bg-ink-50 text-ink-500')} onClick={() => updateSelected(entry.key, { surfaces: entry.surfaces.includes(surface) ? entry.surfaces.filter(s => s !== surface) : [...entry.surfaces, surface], cariesClass: '' })}>{SURFACES[surface].short}</button>)}
                 <label className="ms-auto text-xs text-ink-500">{t('chart.cariesClass')}<select className="ms-1 rounded border border-ink-200 p-1" value={entry.cariesClass || ''} onChange={e => updateSelected(entry.key, { cariesClass: e.target.value, surfaces: CARIES_CLASSES[e.target.value]?.surfaces || entry.surfaces })}><option value="">—</option>{Object.keys(CARIES_CLASSES).map(c => <option key={c} value={c}>{c}</option>)}</select></label>
               </div>}
@@ -490,8 +490,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
 
           <div className="grid grid-cols-2 gap-2">
             <Field label={t('common.status')}>
-              <Segmented size="sm" value={status} onChange={setStatus}
-                options={[{ value: 'done', label: t('chart.done') }, { value: 'planned', label: t('chart.planned') }]} />
+              <TreatmentStatusSelect value={status} onChange={setStatus} allowPrevious={multiple || isTreatment} />
             </Field>
             <Field label={t('common.date')}>
               <input type="date" className="input !py-1.5" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -508,19 +507,20 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
             )}
             {!multiple && isTreatment && (
               <Field label={`${multiple ? (lang === 'ar' ? 'السعر لكل سن' : 'Price per tooth') : t('chart.price')} (${currency})`}>
-                <input type="number" className="input !py-1.5" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
+                <input type="number" className="input !py-1.5" disabled={status === 'previous'} value={status === 'previous' ? '0' : price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
               </Field>
             )}
           </div>
 
-          <Field label={t('common.notes')}>
+          {status === 'previous' && <p className="text-xs leading-5 text-blue-700">{t('chart.previousHint')}</p>}
+        <Field label={t('common.notes')}>
             <input className="input !py-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
 
           </fieldset>
           {batchLocked && <p role="status" className="text-xs text-ink-500">{lang === 'ar' ? 'تم تأكيد حفظ ' : 'Confirmed saved: '}{completedCount} / {draft.value.batchRecords?.length || 0}{lang === 'ar' ? ' سجل — الاستكمال يحفظ المتبقي بدون تكرار.' : ' — resume saves the remaining records without duplicates.'}</p>}
           {batchError && <p role="alert" className="text-xs text-rose-600">{lang === 'ar' ? 'لم يكتمل حفظ جميع العلاجات. تحقق من الاتصال واضغط استكمال الحفظ.' : 'Not all treatments were saved. Check your connection and resume saving.'}</p>}
-          <button onClick={save} disabled={!date || (multiple ? (!batchLocked && invalidSelection) : ((isOther && !customLabel.trim()) || Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))))} className="btn-primary w-full"><Plus size={16} /> {multiple ? (batchLocked ? (lang === 'ar' ? 'استكمال الحفظ' : 'Resume saving') : (lang === 'ar' ? 'حفظ كل العلاجات المحددة' : 'Save all selected treatments')) : (lang === 'ar' ? 'حفظ وإضافة علاج آخر' : 'Save and add another')}</button>
+          <button onClick={save} disabled={!date || (multiple ? (!batchLocked && invalidSelection) : ((isOther && !customLabel.trim()) || (status !== 'previous' && (Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price)))))))} className="btn-primary w-full"><Plus size={16} /> {multiple ? (batchLocked ? (lang === 'ar' ? 'استكمال الحفظ' : 'Resume saving') : (lang === 'ar' ? 'حفظ كل العلاجات المحددة' : 'Save all selected treatments')) : (lang === 'ar' ? 'حفظ وإضافة علاج آخر' : 'Save and add another')}</button>
           {savedName && <p role="status" className="text-xs leading-5 text-brand-700">{lang === 'ar' ? 'تم حفظ ' + savedName + '. اختر العلاج التالي للسن نفسه.' : savedName + ' saved. Select the next treatment for this tooth.'}</p>}
         </div>}
       </fieldset>
@@ -552,7 +552,7 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
     onUpdate(r.id, {
       status,
       doctorId,
-      price: isTreatment ? Number(price) || 0 : 0,
+      price: isTreatment && status !== 'previous' ? Number(price) || 0 : 0,
       date: date ? new Date(date).toISOString() : r.date,
       notes,
     })
@@ -568,8 +568,7 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('common.status')}>
-            <Segmented size="sm" value={status} onChange={setStatus}
-              options={[{ value: 'done', label: t('chart.done') }, { value: 'planned', label: t('chart.planned') }]} />
+            <TreatmentStatusSelect value={status} onChange={setStatus} allowPrevious={isTreatment} />
           </Field>
           <Field label={t('common.date')}>
             <input type="date" className="input !py-1.5" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -585,11 +584,12 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
           )}
           {isTreatment && (
             <Field label={`${t('chart.price')} (${currency})`}>
-              <input type="number" className="input !py-1.5" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
+              <input type="number" className="input !py-1.5" disabled={status === 'previous'} value={status === 'previous' ? '0' : price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
             </Field>
           )}
         </div>
-        <Field label={t('common.notes')}>
+        {status === 'previous' && <p className="text-xs leading-5 text-blue-700">{t('chart.previousHint')}</p>}
+          <Field label={t('common.notes')}>
           <input className="input !py-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
         <div className="flex justify-end gap-2">
@@ -606,7 +606,7 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
       <div className="flex items-center gap-2">
         <span className="h-3 w-3 shrink-0 rounded" style={{ background: recordColor(r) }} />
         <span className="flex-1 text-sm font-bold text-ink-800">{recordName(r, lang)}</span>
-        <Badge color={r.status === 'done' ? 'green' : 'amber'}>{r.status === 'done' ? t('chart.done') : t('chart.planned')}</Badge>
+        <Badge color={r.status === 'previous' ? 'blue' : r.status === 'done' ? 'green' : 'amber'}>{r.status === 'previous' ? t('chart.previous') : r.status === 'done' ? t('chart.done') : t('chart.planned')}</Badge>
         {!patientReadOnly && <button onClick={start} title={t('common.edit')} className="text-ink-300 hover:text-brand-600"><Pencil size={13} /></button>}
         {!currentUser?.staffProfile && <button onClick={() => onDelete(r.id)} className="text-ink-300 hover:text-rose-500"><Trash2 size={14} /></button>}
       </div>
@@ -615,7 +615,7 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
         {r.surfaces?.length > 0 && <span>{r.surfaces.map((s) => SURFACES[s].short).join('')}</span>}
         {r.cariesClass && <span>Class {r.cariesClass}</span>}
         {doc && <span className="flex items-center gap-1">• {(lang === 'ar' ? doc.nameAr : doc.name)}</span>}
-        {r.price > 0 && <span className="font-semibold text-ink-500">{money(r.price, currency)}</span>}
+        {r.status !== 'previous' && r.price > 0 && <span className="font-semibold text-ink-500">{money(r.price, currency)}</span>}
       </div>
       {r.notes && <p className="mt-1 text-xs text-ink-500">{r.notes}</p>}
       {r.kind === 'treatment' && can('instructions') && (

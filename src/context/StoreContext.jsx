@@ -1,4 +1,5 @@
 import { hasVerifiedPaidAccess } from '../lib/entitlement.js'
+import { normalizeTreatmentRecord } from '../lib/treatmentStatus.js'
 import { clearDraftScope, draftScope } from '../lib/draftStorage.js'
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { hashPassword, DOCTOR_COLORS, resetDB, seedDB, isComplimentary, isAppOwner } from '../lib/db'
@@ -497,11 +498,11 @@ export function StoreProvider({ children }) {
       id: backend.genId(), clinicId: clinic.id, doctorId: data.doctorId || currentUser?.id,
       date: data.date || new Date().toISOString(), status: 'planned', surfaces: [], price: 0, notes: '', ...data,
     }
-    return upsert('toothRecords', 'toothRecords', rec)
+    return upsert('toothRecords', 'toothRecords', normalizeTreatmentRecord(rec))
   }, [clinic, currentUser, upsert])
   const updateToothRecord = useCallback((id, patch) => {
     const old = stateRef.current.toothRecords.find((t) => t.id === id)
-    if (old) return upsert('toothRecords', 'toothRecords', { ...old, ...patch })
+    if (old) return upsert('toothRecords', 'toothRecords', normalizeTreatmentRecord({ ...old, ...patch }))
   }, [upsert])
   const deleteToothRecord = useCallback((id) => scheduleDelete('toothRecords', 'toothRecords', id, 'treatment'), [scheduleDelete])
 

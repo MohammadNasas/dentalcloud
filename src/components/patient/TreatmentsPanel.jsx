@@ -1,3 +1,4 @@
+import TreatmentStatusSelect from './TreatmentStatusSelect'
 import { useFormDraft } from '../../lib/useFormDraft'
 import AdministrationDiscount from './AdministrationDiscount'
 import DraftNotice from '../DraftNotice'
@@ -10,7 +11,7 @@ import { getTooth, PERMANENT_TEETH, PRIMARY_TEETH } from '../../lib/teeth'
 import { Modal, Field, Segmented, Badge, EmptyState } from '../ui'
 import InstructionsModal from '../InstructionsModal'
 import { fmtDate } from '../../lib/dates'
-import { money, cx } from '../../lib/utils'
+import { money } from '../../lib/utils'
 import { backend } from '../../lib/backend'
 import { useSaveAction } from '../../lib/useSaveAction'
 import { format, parseISO } from 'date-fns'
@@ -23,8 +24,9 @@ export default function TreatmentsPanel({ patient }) {
   const currency = clinic?.settings?.currency || 'JOD'
 
   const records = recordsForPatient(patient.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-  const done = records.filter((r) => r.status === 'done').length
-  const planned = records.filter((r) => r.status === 'planned').length
+  const done = records.filter((r) => r.kind === 'treatment' && r.status === 'done').length
+  const previous = records.filter(r => r.kind === 'treatment' && r.status === 'previous').length
+  const planned = records.filter((r) => r.kind === 'treatment' && r.status === 'planned').length
 
   return (
     <div className="space-y-4">
@@ -32,6 +34,7 @@ export default function TreatmentsPanel({ patient }) {
       <div className="flex flex-wrap items-center gap-3">
         <Badge color="green"><CheckCircle2 size={13} /> {done} {t('chart.done')}</Badge>
         <Badge color="amber"><Clock size={13} /> {planned} {t('chart.planned')}</Badge>
+        {previous > 0 && <Badge color="blue">{previous} {t('chart.previous')}</Badge>}
         {!patientReadOnly && <button onClick={() => setAddOpen(true)} className="btn-primary ms-auto"><Plus size={16} /> {t('patient.treatments')}</button>}
       </div>
 
@@ -68,14 +71,9 @@ export default function TreatmentsPanel({ patient }) {
                         </span>
                       </td>
                       <td className="px-4 py-2.5">
-                        <button
-                          disabled={patientReadOnly}
-                          onClick={() => updateToothRecord(r.id, { status: r.status === 'done' ? 'planned' : 'done' })}
-                          className={cx('chip', r.status === 'done' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600')}
-                        >
-                          {r.status === 'done' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                          {r.status === 'done' ? t('chart.done') : t('chart.planned')}
-                        </button>
+                        <TreatmentStatusSelect value={r.status} disabled={patientReadOnly} allowPrevious={r.kind === 'treatment'}
+                          label={t('common.status') + ': ' + recordName(r, lang)}
+                          onChange={status => updateToothRecord(r.id, { status })} />
                       </td>
                       {can('multiDoctor') && (
                         <td className="px-4 py-2.5">
@@ -84,7 +82,7 @@ export default function TreatmentsPanel({ patient }) {
                           </span>}
                         </td>
                       )}
-                      {!patientReadOnly && <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-ink-700">{r.price > 0 ? money(r.price, currency) : '—'}</td>}
+                      {!patientReadOnly && <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-ink-700">{r.status !== 'previous' && r.price > 0 ? money(r.price, currency) : '—'}</td>}
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-1">
                           {r.kind === 'treatment' && can('instructions') && (
@@ -194,8 +192,7 @@ function AddProcedureModal({ patient, onClose }) {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('common.status')}>
-            <Segmented size="sm" value={status} onChange={setStatus}
-              options={[{ value: 'done', label: t('chart.done') }, { value: 'planned', label: t('chart.planned') }]} />
+            <TreatmentStatusSelect value={status} onChange={setStatus} />
           </Field>
           <Field label={t('common.date')}>
             <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -211,10 +208,11 @@ function AddProcedureModal({ patient, onClose }) {
             </Field>
           )}
           <Field label={`${t('chart.price')} (${currency})`} hint={lang === 'ar' ? 'السعر الأصلي للعلاج؛ خصم الطبيب متاح في ملخص المجموع' : 'Original treatment price; doctor discounts are available in the totals summary'}>
-            <input type="number" className="input" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <input type="number" className="input" disabled={status === 'previous'} value={status === 'previous' ? '0' : price} onChange={(e) => setPrice(e.target.value)} />
           </Field>
         </div>
 
+        {status === 'previous' && <p className="text-xs leading-5 text-blue-700">{t('chart.previousHint')}</p>}
         <Field label={t('common.notes')}>
           <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
