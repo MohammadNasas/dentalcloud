@@ -18,7 +18,7 @@ const PatientImportModal = lazy(() => import('../components/PatientImportModal')
 export default function Patients() {
   const { t, lang, isRTL } = useI18n()
   const navigate = useNavigate()
-  const { patients, appointments, clinic, can, balanceForPatient, getDoctor, recordsForPatient, paymentsForPatient, importPatients, readOnly, currentUser, canViewPatientFinance } = useStore()
+  const { patients, appointments, clinic, can, balanceForPatient, getDoctor, recordsForPatient, paymentsForPatient, importPatients, readOnly, currentUser, canViewPatientFinance, allowed } = useStore()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
   const [addOpen, setAddOpen] = useState(false)
@@ -38,7 +38,7 @@ export default function Patients() {
     return map
   }, [appointments])
 
-  const allowBalances = can('clinicBalances') && !currentUser?.staffProfile
+  const allowBalances = can('clinicBalances') && allowed('finances.view')
   const allowAppointments = can('appointments')
   const localDay = new Date().toDateString()
   const { list, counts, activeFilter } = useMemo(() => filterPatients({
@@ -68,11 +68,11 @@ export default function Patients() {
         subtitle={countLabel}
         actions={
           <>
-            {!currentUser?.staffProfile && <button onClick={() => setImportOpen(true)} className="btn bg-white/15 font-bold text-white hover:bg-white/25"><FileUp size={16} />{lang === 'ar' ? 'نقل ملفات المرضى' : 'Import patients'}</button>}
-            {!currentUser?.staffProfile && <button onClick={doExportAll} className="btn bg-white/15 font-bold text-white backdrop-blur hover:bg-white/25" disabled={exporting || list.length === 0}>
+            {allowed('data.import') && <button onClick={() => setImportOpen(true)} className="btn bg-white/15 font-bold text-white hover:bg-white/25"><FileUp size={16} />{lang === 'ar' ? 'نقل ملفات المرضى' : 'Import patients'}</button>}
+            {allowed('data.export') && <button onClick={doExportAll} className="btn bg-white/15 font-bold text-white backdrop-blur hover:bg-white/25" disabled={exporting || list.length === 0}>
               <FileDown size={16} /> {filtered ? (lang === 'ar' ? `حفظ النتائج (${list.length}) · ZIP` : `Export results (${list.length}) · ZIP`) : t('export.exportAll')}
             </button>}
-            <button onClick={() => setAddOpen(true)} className="btn bg-white font-bold text-brand-700 hover:bg-white/90"><UserPlus size={16} /> {t('patient.addPatient')}</button>
+            <button disabled={readOnly || !allowed('patients.create')} onClick={() => setAddOpen(true)} className="btn bg-white font-bold text-brand-700 hover:bg-white/90"><UserPlus size={16} /> {t('patient.addPatient')}</button>
           </>
         }
       >
@@ -94,7 +94,7 @@ export default function Patients() {
             icon={<Users size={28} />}
             title={filtered ? t('common.noResults') : t('patient.noPatients')}
             hint={filtered ? (lang === 'ar' ? 'جرّب فلترًا آخر أو عدّل البحث.' : 'Try another filter or change your search.') : t('patient.addFirst')}
-            action={filtered ? <button type="button" onClick={clearFilters} className="btn-soft">{lang === 'ar' ? 'عرض الكل' : 'Show all'}</button> : <button onClick={() => setAddOpen(true)} className="btn-primary"><UserPlus size={16} /> {t('patient.addPatient')}</button>}
+            action={filtered ? <button type="button" onClick={clearFilters} className="btn-soft">{lang === 'ar' ? 'عرض الكل' : 'Show all'}</button> : <button disabled={readOnly || !allowed('patients.create')} onClick={() => setAddOpen(true)} className="btn-primary"><UserPlus size={16} /> {t('patient.addPatient')}</button>}
           />
         </div>
       ) : (

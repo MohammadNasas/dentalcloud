@@ -6,6 +6,7 @@ import { useStore } from '../context/StoreContext'
 import { useI18n } from '../i18n/I18nContext'
 import { Avatar, Modal, Field } from './ui'
 import { manageProfiles, rememberProfiles, profileDirectory, forgetProfiles, announceProfileSwitch, profileRPC, prepareProfileDevice } from '../lib/clinicProfiles'
+import ProfilePermissions from './ProfilePermissions'
 
 const createdLabel = (value, ar) => {
   const date = new Date(value)
@@ -100,6 +101,7 @@ export function ProfileSelector() {
 export default function ClinicProfiles() {
   const { clinic, currentUser, refreshClinic, doctors, demoMode, readOnly } = useStore(); const { lang } = useI18n(); const ar = lang === 'ar'
   const [profiles, setProfiles] = useState([]); const [form, setForm] = useState(null)
+  const [permissionProfile, setPermissionProfile] = useState(null)
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('')
   async function refresh() {
     const data = await manageProfiles({ action: 'list' })
@@ -130,8 +132,17 @@ export default function ClinicProfiles() {
     try { await manageProfiles({ action: 'active', id: p.id, active: !p.active }); await refresh() }
     catch { setError(errorText(ar)) } finally { setBusy(false) }
   }
+  async function savePermissions(permissions) {
+    if (busy || readOnly) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await manageProfiles({ action: 'permissions', id: permissionProfile.id, permissions })
+      await refresh(); setPermissionProfile(null)
+      setNotice(ar ? 'تم حفظ صلاحيات البروفايل. تُطبّق على طلباته الجديدة فورًا.' : 'Profile permissions saved. New requests use these permissions immediately.')
+    } catch { setError(errorText(ar)) } finally { setBusy(false) }
+  }
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-xl font-extrabold text-ink-900">{ar ? 'بروفايلات العيادة' : 'Clinic profiles'}<HelpButton id="30-doctors" /></h2><p className="mt-2 text-sm text-ink-500">{ar ? 'الأطباء يتعاملون مع كل المرضى ومدفوعاتهم. إيرادات العيادة ومصاريفها وإدارتها لصاحب الحساب فقط.' : 'Doctors can manage all patients and their payments. Clinic revenue, expenses and administration remain owner-only.'}</p></div><button disabled={demoMode || readOnly} onClick={() => { setError(''); setForm({ action: 'create', name: '', password: '', role: 'doctor' }) }} className="btn-primary"><Plus size={16}/>{ar ? 'إضافة بروفايل' : 'Add profile'}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-xl font-extrabold text-ink-900">{ar ? 'بروفايلات العيادة' : 'Clinic profiles'}<HelpButton id="30-doctors" /></h2><p className="mt-2 text-sm text-ink-500">{ar ? 'خصص لكل بروفايل ما يمكنه عرضه وإضافته وتعديله وحذفه، من زر الصلاحيات.' : 'Use Permissions to choose what each profile can view, add, edit and delete.'}</p></div><button disabled={demoMode || readOnly} onClick={() => { setError(''); setForm({ action: 'create', name: '', password: '', role: 'doctor' }) }} className="btn-primary"><Plus size={16}/>{ar ? 'إضافة بروفايل' : 'Add profile'}</button></div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-600">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-700">{notice}</p>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{profiles.map(p => <div key={p.id} className="card p-5">
@@ -139,12 +150,14 @@ export default function ClinicProfiles() {
       <p className="mt-3 text-xs text-ink-400">{ar ? 'تاريخ الإنشاء: ' : 'Created: '}{createdLabel(p.createdAt, ar)}</p>
       {p.passwordless && <p className="mt-2 text-xs text-brand-700">{ar ? 'بروفايل قديم · دخول بضغطة على جهاز العيادة' : 'Legacy profile · one-click entry on the clinic device'}</p>}
       {p.owner ? <p className="mt-4 text-xs text-ink-500">{ar ? 'محمي بكلمة مرور حسابك الحالية.' : 'Protected by your existing account password.'}</p> : <div className="mt-5 flex flex-wrap gap-2">
+        <button disabled={busy || demoMode || readOnly} className="btn-outline !px-3 !py-2 text-xs" onClick={() => { setError(''); setPermissionProfile(p) }}><ShieldCheck size={14}/>{ar ? 'الصلاحيات' : 'Permissions'}{p.customPermissions && <span className="h-1.5 w-1.5 rounded-full bg-brand-500"/>}</button>
         <button disabled={busy || demoMode || p.needsActivation} className="btn-outline !px-3 !py-2 text-xs" onClick={() => { setError(''); setForm({ action: 'update', id: p.id, name: p.name, specialty: p.specialty }) }}>{ar ? 'تعديل' : 'Edit'}</button>
         <button disabled={busy || demoMode || p.passwordless} className="btn-outline !px-3 !py-2 text-xs" onClick={() => { setError(''); setForm({ action: 'password', id: p.id, password: '' }) }}>{ar ? 'كلمة المرور' : 'Password'}</button>
         <button disabled={busy || demoMode || p.needsActivation} className="btn-ghost !px-3 !py-2 text-xs" onClick={() => toggle(p)}>{p.active ? (ar ? 'إيقاف' : 'Disable') : (ar ? 'تفعيل' : 'Enable')}</button>
         <button disabled={busy || demoMode} className="btn-ghost !px-3 !py-2 text-xs !text-rose-600 hover:!bg-rose-50" onClick={() => { setError(''); setForm({ action: 'delete', id: p.id, name: p.name }) }}><Trash2 size={14}/>{ar ? 'حذف' : 'Delete'}</button>
       </div>}
     </div>)}</div>
+    {permissionProfile && <ProfilePermissions key={permissionProfile.id} profile={permissionProfile} ar={ar} busy={busy} error={error} onClose={() => setPermissionProfile(null)} onSave={savePermissions}/>}
     <p className="text-xs leading-6 text-ink-500">{ar ? 'أسماء الأطباء القديمة محفوظة مع مرضاهم ومواعيدهم. حذف البروفايل يلغي دخوله ولا يحذف ملفات مرضاه. لتجهيز الدخول بضغطة، يسجّل صاحب العيادة دخوله ويضغط «قفل وتبديل البروفايل».' : 'Legacy clinicians retain their patients and appointments. Deleting a profile revokes entry without deleting patient files. The owner signs in and uses “Lock & switch profile” to allow one-click entry.'}</p>
     <Modal helpId="30-doctors" open={Boolean(form)} onClose={() => { if (!busy) setForm(null) }} title={form?.action === 'delete' ? (ar ? 'حذف البروفايل' : 'Delete profile') : ar ? 'إعداد البروفايل' : 'Profile settings'} size="sm">
       {form && <form onSubmit={save} className="space-y-4">
@@ -165,9 +178,9 @@ export default function ClinicProfiles() {
 }
 
 export function PatientAssignment({ patient }) {
-  const { doctors, currentUser, retryLoad } = useStore(); const { lang } = useI18n(); const ar = lang === 'ar'
+  const { doctors, currentUser, retryLoad, allowed } = useStore(); const { lang } = useI18n(); const ar = lang === 'ar'
   const [busy, setBusy] = useState(false); const [error, setError] = useState('')
-  if (currentUser?.staffProfile) return null
+  if (!allowed('patients.assign')) return null
   return <div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><label htmlFor="patient-assignment" className="text-ink-500">{ar ? 'الطبيب المسؤول' : 'Assigned clinician'}</label><select id="patient-assignment" className="rounded-lg border border-ink-100 bg-white px-2 py-1.5" disabled={busy} value={patient.assignedDoctorId || patient.createdBy || ''} onChange={async e => {
     setBusy(true); setError('')
     try { await profileRPC('clinic_profile_assign', { p_patient: patient.id, p_doctor: e.target.value }); await retryLoad() }

@@ -1,9 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { onRequestPost } from '../functions/api/clinic-profiles.js'
+import { defaultPermissions, setPermission } from '../shared/profilePermissions.js'
 const env={SUPABASE_URL:'https://project.example',SUPABASE_SERVICE_ROLE_KEY:'test-service'}
 const cid='20000000-0000-0000-0000-000000000001', owner='10000000-0000-0000-0000-000000000001', staff='10000000-0000-0000-0000-000000000002'
 const request = body => new Request('https://dentalcloudapp.com/api/clinic-profiles',{method:'POST',headers:{Authorization:'Bearer test.jwt','Content-Type':'application/json'},body:JSON.stringify(body)})
+
+test('permission changes use the owner-scoped RPC and reject malformed or staff requests', async t => {
+  const calls=[];let isOwner=true
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const path=String(url),body=options.body?JSON.parse(options.body):null;calls.push({path,body})
+    if(path.includes('clinic_profile_context'))return Response.json({user:{id:owner,isClinicOwner:isOwner},clinic:{id:cid}})
+    if(path.includes('clinic_profiles?'))return Response.json([{user_id:staff,active:true}])
+    if(path.includes('clinic_profile_set_permissions')){
+      assert.equal(options.headers.Authorization,'Bearer test.jwt')
+      assert.equal(body.p_doctor,staff);return Response.json({ok:true})
+    }
+    throw Error('Unexpected privileged call')
+  })
+  const permissions=setPermission(defaultPermissions(),'patients.delete',true)
+  assert.equal((await onRequestPost({request:request({action:'permissions',id:staff,permissions}),env})).status,200)
+  const writes=()=>calls.filter(c=>c.path.includes('clinic_profile_set_permissions')).length
+  assert.equal(writes(),1)
+  for(const bad of [{...permissions,'unknown':true},{...permissions,'patients.view':false},{...permissions,'patients.delete':'true'}])
+    assert.equal((await onRequestPost({request:request({action:'permissions',id:staff,permissions:bad}),env})).status,400)
+  isOwner=false
+  assert.equal((await onRequestPost({request:request({action:'permissions',id:staff,permissions}),env})).status,403)
+  assert.equal(writes(),1)
+})
 
 test('profile deletion revokes existing sessions before banning login and preserves all clinical records', async t => {
   const calls = []
@@ -13,6 +37,7 @@ test('profile deletion revokes existing sessions before banning login and preser
     const body = options.body ? JSON.parse(options.body) : null
     calls.push({ path, method, body })
     if (path.includes('clinic_profile_context')) return Response.json({ user: { id: owner, isClinicOwner: true }, clinic: { id: cid } })
+    if (path.includes('clinic_profile_permissions?') && method === 'GET') return Response.json([])
     if (path.includes('clinic_profiles?') && method === 'GET') return Response.json(members)
     if (path.includes('rpc/clinic_profile_archive') && method === 'POST') {
       assert.deepEqual(body, { p_doctor: staff }); members[0].active = false

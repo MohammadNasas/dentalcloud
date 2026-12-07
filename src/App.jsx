@@ -1,4 +1,5 @@
 import { lazy, useState, useEffect } from 'react'
+import { routeAllowed, profileHome } from '../shared/profilePermissions.js'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { XCircle } from 'lucide-react'
@@ -170,7 +171,7 @@ export default function App() {
   if (recovery) return <PageLoader><ResetPassword /></PageLoader>
   if (!currentUser) return <>{location.pathname === '/profiles' ? <ProfileSelector /> : <PublicEntry />}{overlay}<ToastHost /></>
 
-  if (currentUser.staffProfile && !/^\/(patients(?:\/[^/]+)?|appointments|instructions|lab|download)$/.test(location.pathname)) return <Navigate to="/patients" replace />
+  if (!routeAllowed(currentUser, location.pathname)) return <Navigate to={profileHome(currentUser)} replace />
   const trialEnd = Date.parse(clinic?.trialEndsAt || '')
   const trialActive = Number.isFinite(trialEnd) && Math.max(accessClock, Date.now()) < trialEnd
   // Pro access is allowed during the free month or after a verified payment.

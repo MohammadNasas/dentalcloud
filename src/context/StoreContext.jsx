@@ -15,6 +15,7 @@ import { confirmOnboardingSave } from '../lib/onboarding.js'
 import { validExpense } from '../lib/clinicFinances.js'
 import { prepareImport, patientBalance } from '../lib/patientImport.js'
 import { patientFinanceAllowed, watchProfileSwitch, signInDeviceProfile } from '../lib/clinicProfiles'
+import { hasPermission, patientInScope, tablePermissions, mutationAllowed, patientEditableFields, patientFieldPermission, meaningfulValue, sameValue, clinicPatchPermission } from '../../shared/profilePermissions.js'
 
 const StoreContext = createContext(null)
 
@@ -199,6 +200,8 @@ export function StoreProvider({ children }) {
   }, [loadSession])
 
   const { clinic, currentUser } = state
+  const allowed = useCallback(key => hasPermission(currentUser, key), [currentUser])
+  const canEditPatient = useCallback(patient => patientInScope(currentUser, patient), [currentUser])
   const canViewPatientFinance = useCallback((patient) => patientFinanceAllowed(currentUser, typeof patient === 'string' ? state.patients.find(p => p.id === patient) : patient), [currentUser, state.patients])
   const refreshAppointments = useCallback(async () => {
     if (backend.mode !== 'cloud' || isDemo || !stateRef.current.currentUser || queueRef.current.hasUnsaved()) return
@@ -245,10 +248,15 @@ export function StoreProvider({ children }) {
 
   const tier = clinic?.tier === 'economy' ? 'pro' : (clinic?.tier || 'student')
   const can = useCallback((feature) => {
+    if (currentUser?.staffProfile) {
+      if (['instructions','instructionsFull'].includes(feature) && !hasPermission(currentUser,'instructions.view')) return false
+      if (feature === 'clinicBalances' && !hasPermission(currentUser, 'payments.view') && !hasPermission(currentUser, 'expenses.view')) return false
+      if (feature === 'priceCatalog' && !hasPermission(currentUser, 'payments.view') && !hasPermission(currentUser, 'prices.manage')) return false
+    }
     const need = FEATURE_MIN_TIER[feature]
     if (!need) return true
     return TIER_ORDER[tier] >= TIER_ORDER[need]
-  }, [tier])
+  }, [tier, currentUser])
 
   // Cloud usage analytics: one lightweight heartbeat on open, then every few
   // minutes while the app is visible. It records only account/app metadata.
@@ -361,12 +369,17 @@ export function StoreProvider({ children }) {
   // server confirms; failed drafts remain visible with an explicit retry.
   const upsert = useCallback((key, table, obj) => {
     if (stateRef.current.currentUser?.staffProfile) {
+      const user = stateRef.current.currentUser
       const patient = stateRef.current.patients.find(p => p.id === (table === 'patients' ? obj.id : obj.patientId))
-      if (!['patients','toothRecords','appointments','payments','lab_orders'].includes(table)
-        || (table === 'lab_orders' && !patient)
-        || (table !== 'appointments' && patient && !patientFinanceAllowed(stateRef.current.currentUser, patient))) {
-        toast('التعديل متاح للطبيب المسؤول فقط. / Only the assigned clinician can edit this file.')
+      const previous = stateRef.current[key].find(row => row.id === obj.id)
+      if (!mutationAllowed(user, table, obj, previous, patient)) {
+        toast('ليس لديك صلاحية لهذه العملية. راجع صاحب العيادة. / You do not have permission for this action.')
         return Promise.resolve(null)
+      }
+      obj = { ...obj }
+      if (['toothRecords','lab_orders'].includes(table) && !hasPermission(user, 'payments.view')) { delete obj.price; delete obj.paid }
+      if (table === 'patients' && !previous) for (const field of patientEditableFields) {
+        if (!meaningfulValue(obj[field]) && !hasPermission(user, patientFieldPermission(field))) delete obj[field]
       }
     }
     if (undoRef.current.has(`${key}:${obj.id}`)) return Promise.resolve(null)
@@ -387,7 +400,7 @@ export function StoreProvider({ children }) {
   }, [isDemo])
 
   const drop = useCallback((key, table, id, extra) => {
-    if (stateRef.current.currentUser?.staffProfile) { toast('الحذف لصاحب العيادة فقط. / Only the clinic owner can delete records.'); return Promise.resolve(null) }
+    if (!hasPermission(stateRef.current.currentUser, `${tablePermissions[table]}.delete`)) { toast('ليس لديك صلاحية الحذف. / You do not have delete permission.'); return Promise.resolve(null) }
     const existing = stateRef.current[key].find((item) => item.id === id)
     if (existing?.patientId && undoRef.current.has(`patients:${existing.patientId}`)) return Promise.resolve(null)
     if (rejectExpiredWrite()) return Promise.resolve(null)
@@ -398,7 +411,7 @@ export function StoreProvider({ children }) {
   }, [isDemo])
 
   const scheduleDelete = useCallback((key, table, id, kind) => {
-    if (stateRef.current.currentUser?.staffProfile) { toast('الحذف لصاحب العيادة فقط. / Only the clinic owner can delete records.'); return Promise.resolve(null) }
+    if (!hasPermission(stateRef.current.currentUser, `${tablePermissions[table]}.delete`)) { toast('ليس لديك صلاحية الحذف. / You do not have delete permission.'); return Promise.resolve(null) }
     if (isDemo || rejectExpiredWrite()) return Promise.resolve(null)
     if (queueRef.current.hasUnsaved()) {
       toast('انتظر حفظ التعديلات قبل الحذف. / Save pending changes before deleting.', 'info')
@@ -434,6 +447,7 @@ export function StoreProvider({ children }) {
   }, [getPatient, recordsForPatient, paymentsForPatient, clinic])
 
   const importPatients = useCallback(async (rows, options) => {
+    if (!hasPermission(stateRef.current.currentUser, 'data.import')) throw new Error('permissionDenied')
     if (isDemo || rejectExpiredWrite() || importPendingRef.current || queueRef.current.hasUnsaved() || undoRef.current.hasPending()) throw new Error('saveFailed')
     const current = stateRef.current, clinicId = current.clinic?.id, userId = current.currentUser?.id
     if (!clinicId || !userId) throw new Error('saveFailed')
@@ -538,10 +552,19 @@ export function StoreProvider({ children }) {
 
   const updateClinic = useCallback((patch) => {
     if (isDemo) { toast('🔒 وضع العرض فقط — لا يمكن التعديل'); return Promise.resolve(null) }
+    if (rejectExpiredWrite()) return Promise.resolve(null)
+    const user = stateRef.current.currentUser, previous = stateRef.current.clinic
+    const changes = Object.fromEntries(Object.entries(patch).filter(([k,v]) => !sameValue(v,previous[k])))
+    if (changes.settings) changes.settings = Object.fromEntries(Object.entries(changes.settings).filter(([k,v]) => !sameValue(v,previous.settings?.[k])))
+    if (user?.staffProfile && Object.entries(changes).some(([key,value]) => key === 'settings'
+      ? Object.keys(value).some(setting => !hasPermission(user,clinicPatchPermission(key,setting)))
+      : !hasPermission(user,clinicPatchPermission(key)))) {
+      toast('ليس لديك صلاحية تعديل هذا الإعداد. / You do not have permission to change this setting.'); return Promise.resolve(null)
+    }
     const next = { ...stateRef.current.clinic, ...patch }
     const userId = stateRef.current.currentUser?.id
     setState((s) => ({ ...s, clinic: next }))
-    return queueRef.current.enqueue(`clinics:${next.id}`, () => backend.saveClinic(next),
+    return queueRef.current.enqueue(`clinics:${next.id}`, () => backend.saveClinic(next, changes),
       (saved) => {
         setState((s) => ({ ...s, clinic: saved }))
         if ((patch.name?.trim() || patch.nameAr?.trim()) && patch.settings?.currency)
@@ -607,7 +630,7 @@ export function StoreProvider({ children }) {
     otpEmail: pendingOtp?.email || null, verifyOtp, resendOtp, cancelOtp,
     paymentResult, dismissPaymentResult,
     clinic, currentUser, tier, can, isOwner, readOnly: isDemo || subscriptionReadOnly, subscriptionReadOnly, demoMode: isDemo,
-    canViewPatientFinance, refreshAppointments, refreshClinic: loadSession,
+    allowed, canEditPatient, canViewPatientFinance, refreshAppointments, refreshClinic: loadSession,
     login, enterProfile, profileWelcome, dismissProfileWelcome, logout, register, resetPassword, updatePassword,
     patients: state.patients, doctors: state.doctors, appointments: state.appointments,
     toothRecords: state.toothRecords, payments: state.payments, suggestions: state.suggestions,
@@ -633,9 +656,10 @@ export function useStore() {
 
 export function PatientAccessScope({ patient, children }) {
   const store = useContext(StoreContext)
-  const restricted = !store.canViewPatientFinance(patient)
+  const restricted = !store.canEditPatient(patient)
+  const financeRestricted = !store.canViewPatientFinance(patient)
   return <StoreContext.Provider value={{ ...store, patientReadOnly: restricted,
     readOnly: store.readOnly || restricted,
-    can: feature => restricted && ['clinicBalances','priceCatalog'].includes(feature) ? false : store.can(feature),
+    can: feature => financeRestricted && ['clinicBalances','priceCatalog'].includes(feature) ? false : store.can(feature),
   }}>{children}</StoreContext.Provider>
 }

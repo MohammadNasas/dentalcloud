@@ -18,7 +18,7 @@ import { format, parseISO } from 'date-fns'
 
 export default function TreatmentsPanel({ patient }) {
   const { t, lang } = useI18n()
-  const { recordsForPatient, updateToothRecord, deleteToothRecord, getDoctor, clinic, can, patientReadOnly, currentUser } = useStore()
+  const { recordsForPatient, updateToothRecord, deleteToothRecord, getDoctor, clinic, can, patientReadOnly, currentUser, allowed, readOnly } = useStore()
   const [addOpen, setAddOpen] = useState(false)
   const [instrFor, setInstrFor] = useState(null)
   const currency = clinic?.settings?.currency || 'JOD'
@@ -35,7 +35,7 @@ export default function TreatmentsPanel({ patient }) {
         <Badge color="green"><CheckCircle2 size={13} /> {done} {t('chart.done')}</Badge>
         <Badge color="amber"><Clock size={13} /> {planned} {t('chart.planned')}</Badge>
         {previous > 0 && <Badge color="blue">{previous} {t('chart.previous')}</Badge>}
-        {!patientReadOnly && <button onClick={() => setAddOpen(true)} className="btn-primary ms-auto"><Plus size={16} /> {t('patient.treatments')}</button>}
+        {!patientReadOnly && allowed('treatments.create') && !readOnly && <button onClick={() => setAddOpen(true)} className="btn-primary ms-auto"><Plus size={16} /> {t('patient.treatments')}</button>}
       </div>
 
       <div className="card overflow-hidden">
@@ -71,7 +71,7 @@ export default function TreatmentsPanel({ patient }) {
                         </span>
                       </td>
                       <td className="px-4 py-2.5">
-                        <TreatmentStatusSelect value={r.status} disabled={patientReadOnly} allowPrevious={r.kind === 'treatment'}
+                        <TreatmentStatusSelect value={r.status} disabled={patientReadOnly || readOnly || !allowed('treatments.edit')} allowPrevious={r.kind === 'treatment'}
                           label={t('common.status') + ': ' + recordName(r, lang)}
                           onChange={status => updateToothRecord(r.id, { status })} />
                       </td>
@@ -88,7 +88,7 @@ export default function TreatmentsPanel({ patient }) {
                           {r.kind === 'treatment' && can('instructions') && (
                             <button onClick={() => setInstrFor(r.itemKey)} title={t('instructions.title')} className="rounded-lg p-1.5 text-ink-400 hover:bg-brand-50 hover:text-brand-600"><Printer size={15} /></button>
                           )}
-                          {!currentUser?.staffProfile && <button onClick={() => deleteToothRecord(r.id)} className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-500"><Trash2 size={15} /></button>}
+                          {allowed('treatments.delete') && !patientReadOnly && !readOnly && <button onClick={() => deleteToothRecord(r.id)} className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-500"><Trash2 size={15} /></button>}
                         </div>
                       </td>
                     </tr>

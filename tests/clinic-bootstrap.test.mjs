@@ -12,14 +12,14 @@ test('staff collections start concurrently, preserve pagination and never expose
       : { rows: [{ id: `${p_table}-${p_after || 'first'}` }], next: null }
   }
   const pending = loadStaffClinic(rpc, { id: 'clinic' })
-  assert.equal(started.length, 6, 'all six requests start before any completes')
+  assert.equal(started.length, 8, 'all collections start before any completes')
   assert.ok(started.every(([, after]) => after === null))
   release.forEach(resolve => resolve())
   const data = await pending
   assert.deepEqual(data.payments, [{ id: 'payments-cursor' }])
-  assert.equal(started.length, 7)
-  assert.deepEqual(data.expenses, [])
-  assert.deepEqual(data.suggestions, [])
+  assert.equal(started.length, 9)
+  assert.deepEqual(data.expenses, [{ id: 'clinic_expenses-first' }])
+  assert.deepEqual(data.suggestions, [{ id: 'suggestions-first' }])
 })
 
 function ownerClient(read) {

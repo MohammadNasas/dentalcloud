@@ -6,7 +6,7 @@ const empty = clinic => ({ clinic, doctors: [], patients: [], toothRecords: [], 
 // Nothing is returned until every collection succeeds. Never publish partial data.
 export async function loadStaffClinic(rpc, clinic) {
   const out = empty(clinic)
-  await Promise.all(staffTables.map(async ([table, key]) => {
+  await Promise.all([...staffTables, ['clinic_expenses', 'expenses'], ['suggestions', 'suggestions']].map(async ([table, key]) => {
     let after = null
     do {
       const page = await rpc('clinic_profile_rows', { p_table: table, p_after: after })

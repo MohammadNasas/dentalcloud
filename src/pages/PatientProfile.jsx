@@ -49,7 +49,7 @@ export default function PatientProfile() {
   const { t, lang, isRTL } = useI18n()
   const store = useStore()
   const { getPatient, getDoctor, deletePatient, apptsForPatient, balanceForPatient, recordsForPatient, paymentsForPatient, clinic, can } = store
-  const [tab, setTab] = useState('overview')
+  const [requestedTab, setTab] = useState('overview')
   const [editOpen, setEditOpen] = useState(false)
   const [appointmentOpen, setAppointmentOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -67,7 +67,10 @@ export default function PatientProfile() {
     .filter((a) => parseISO(a.start) >= new Date() && a.status === 'scheduled')
     .sort((a, b) => a.start.localeCompare(b.start))[0]
 
-  const visibleTabs = TABS.filter(tb => tb.id !== 'payments' || financeAllowed)
+  const tabPermissions = { history:'clinical.view', chart:'treatments.view', orthodontics:'clinical.view', perio:'clinical.view', treatments:'treatments.view', consent:'consent.view', payments:'payments.view', gallery:'images.view', loyalty:'loyalty.view' }
+  const visibleTabs = TABS.filter(tb => (!tabPermissions[tb.id] || store.allowed(tabPermissions[tb.id])) && (tb.id !== 'payments' || financeAllowed))
+  const tab = visibleTabs.some(tb => tb.id === requestedTab) ? requestedTab : 'overview'
+  const editable = store.canEditPatient(patient)
 
   const pName = lang === 'ar' ? (patient.nameAr || patient.name) : patient.name
   const clinicName = lang === 'ar' ? (clinic?.nameAr || clinic?.name) : clinic?.name
@@ -128,11 +131,11 @@ export default function PatientProfile() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {can('appointments') && <button onClick={() => setAppointmentOpen(true)} disabled={store.readOnly} className="btn-primary !py-2"><CalendarPlus size={15}/>{lang === 'ar' ? 'إضافة موعد' : 'Add appointment'}</button>}
-            {can('appointments') && <button onClick={() => setTab('loyalty')} className="btn-outline !py-2"><Gift size={15} />{lang === 'ar' ? 'بطاقة الولاء' : 'Loyalty card'}</button>}
-            {financeAllowed && <button onClick={() => setEditOpen(true)} className="btn-outline !py-2"><Pencil size={15} /> {t('common.edit')}</button>}
-            {financeAllowed && <><button onClick={doExport} disabled={exporting} className="btn-outline !py-2"><FileDown size={15} /> Word</button><HelpButton id="28-export" /></>}
-            {!store.currentUser?.staffProfile && <button onClick={() => setDeleteOpen(true)} disabled={deleting || store.readOnly} aria-label={lang === 'ar' ? 'حذف ملف المريض' : 'Delete patient file'} className="btn-ghost !py-2 text-rose-500 hover:bg-rose-50"><Trash2 size={15} /></button>}
+            {can('appointments') && store.allowed('appointments.create') && <button onClick={() => setAppointmentOpen(true)} disabled={store.readOnly} className="btn-primary !py-2"><CalendarPlus size={15}/>{lang === 'ar' ? 'إضافة موعد' : 'Add appointment'}</button>}
+            {can('appointments') && store.allowed('loyalty.view') && <button onClick={() => setTab('loyalty')} className="btn-outline !py-2"><Gift size={15} />{lang === 'ar' ? 'بطاقة الولاء' : 'Loyalty card'}</button>}
+            {editable && store.allowed('patients.edit') && <button onClick={() => setEditOpen(true)} className="btn-outline !py-2"><Pencil size={15} /> {t('common.edit')}</button>}
+            {store.allowed('patients.export') && <><button onClick={doExport} disabled={exporting} className="btn-outline !py-2"><FileDown size={15} /> Word</button><HelpButton id="28-export" /></>}
+            {editable && store.allowed('patients.delete') && <button onClick={() => setDeleteOpen(true)} disabled={deleting || store.readOnly} aria-label={lang === 'ar' ? 'حذف ملف المريض' : 'Delete patient file'} className="btn-ghost !py-2 text-rose-500 hover:bg-rose-50"><Trash2 size={15} /></button>}
           </div>
         </div>
 
@@ -177,19 +180,19 @@ export default function PatientProfile() {
       </div>
 
       {can('multiDoctor') && !store.demoMode && <PatientAssignment patient={patient} />}
-      {!financeAllowed && <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">{lang === 'ar' ? 'عرض الحالة الطبية فقط. الحساب المالي والتعديل متاحان للطبيب المسؤول وصاحب العيادة.' : 'Clinical view only. Finances and editing are available to the assigned clinician and clinic owner.'}</p>}
+      {!editable && <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">{lang === 'ar' ? 'هذا الملف خارج نطاق التعديل لبروفايلك. يمكنك عرض الأقسام المسموحة لك.' : 'This file is outside your editing scope. You can view the sections allowed for your profile.'}</p>}
       {({ history:'04-history', orthodontics:'11-orthodontics', treatments:'08-treatments', consent:'12-consent', payments:'17-payments', gallery:'13-gallery', timeline:'14-timeline', loyalty:'40-loyalty-card' })[tab] && <div className="flex justify-end"><HelpButton id={({ history:'04-history', orthodontics:'11-orthodontics', treatments:'08-treatments', consent:'12-consent', payments:'17-payments', gallery:'13-gallery', timeline:'14-timeline', loyalty:'40-loyalty-card' })[tab]} /></div>}
       {/* Tab content */}
       <PatientAccessScope patient={patient}>
       <div className="page-enter" key={tab}>
         {tab === 'overview' && <Overview patient={patient} onTab={setTab} />}
         {tab === 'loyalty' && <FeatureLock feature="appointments"><PatientLoyalty key={patient.id} patient={patient} /></FeatureLock>}
-        {tab === 'history' && <fieldset disabled={!financeAllowed}><HistoryForm patient={patient} /></fieldset>}
+        {tab === 'history' && <fieldset disabled={!editable || !store.allowed('clinical.edit') || store.readOnly}><HistoryForm patient={patient} /></fieldset>}
         {tab === 'chart' && <DentalChart patient={patient} />}
-        {tab === 'orthodontics' && <fieldset disabled={!financeAllowed}><FeatureLock feature="orthodontics"><OrthodonticsPanel patient={patient} /></FeatureLock></fieldset>}
-        {tab === 'perio' && <fieldset disabled={!financeAllowed}><FeatureLock feature="perio"><PerioChart patient={patient} /></FeatureLock></fieldset>}
+        {tab === 'orthodontics' && <fieldset disabled={!editable || !store.allowed('clinical.edit') || store.readOnly}><FeatureLock feature="orthodontics"><OrthodonticsPanel patient={patient} /></FeatureLock></fieldset>}
+        {tab === 'perio' && <fieldset disabled={!editable || !store.allowed('clinical.edit') || store.readOnly}><FeatureLock feature="perio"><PerioChart patient={patient} /></FeatureLock></fieldset>}
         {tab === 'treatments' && <TreatmentsPanel patient={patient} />}
-        {tab === 'consent' && <fieldset disabled={!financeAllowed}><FeatureLock feature="consent"><ConsentForm patient={patient} /></FeatureLock></fieldset>}
+        {tab === 'consent' && <fieldset disabled={!editable || !store.allowed('consent.edit') || store.readOnly}><FeatureLock feature="consent"><ConsentForm patient={patient} /></FeatureLock></fieldset>}
         {tab === 'payments' && financeAllowed && <FeatureLock feature="clinicBalances"><PaymentsPanel patient={patient} /></FeatureLock>}
         {tab === 'gallery' && <Gallery patient={patient} />}
         {tab === 'timeline' && <Timeline patient={patient} />}

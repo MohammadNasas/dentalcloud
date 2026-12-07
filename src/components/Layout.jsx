@@ -1,4 +1,5 @@
 import { HelpButton } from './TutorialHelp'
+import { routeAllowed } from '../../shared/profilePermissions.js'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -186,7 +187,7 @@ export default function Layout() {
   const { t, L, lang, toggleLang } = useI18n()
   const { currentUser, clinic, logout, can, appointments, getPatient, isOwner, readOnly, subscriptionReadOnly } = useStore()
   const navItems = (() => {
-    if (currentUser?.staffProfile) return NAV.filter(n => ['/patients','/appointments','/instructions','/lab','/download'].includes(n.to))
+    if (currentUser?.staffProfile) return NAV.filter(n => routeAllowed(currentUser,n.to))
     if (!isOwner) return NAV
     const items = [...NAV]
     const i = items.findIndex((n) => n.to === '/settings')
@@ -300,7 +301,7 @@ export default function Layout() {
         className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-ink-100 bg-white/95 backdrop-blur lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {BOTTOM_NAV.filter(item => !currentUser?.staffProfile || ['/patients','/appointments'].includes(item.to)).map((item) => (
+        {BOTTOM_NAV.filter(item => routeAllowed(currentUser,item.to)).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

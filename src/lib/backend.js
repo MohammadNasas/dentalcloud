@@ -268,6 +268,24 @@ const cloudBackend = {
     return profileRPC('clinic_profile_save', { p_table: profileTables[table], p_data: obj })
   },
 
+  async remove(table, id) {
+    const context = await profileRPC('clinic_profile_context')
+    if (!context) throw new Error('Profile unavailable')
+    if (!context.user.staffProfile) return createCloudWrites(supabase).remove(table, id)
+    if (!profileTables[table]) throw new Error('Owner access required')
+    return profileRPC('clinic_profile_delete', { p_table: profileTables[table], p_id: id })
+  },
+  async importPatients(patients) {
+    const context = await profileRPC('clinic_profile_context')
+    if (!context) throw new Error('Profile unavailable')
+    return context.user.staffProfile ? profileRPC('clinic_profile_import', { p_patients: patients }) : createCloudWrites(supabase).importPatients(patients)
+  },
+  async saveClinic(clinic, patch) {
+    const context = await profileRPC('clinic_profile_context')
+    if (!context) throw new Error('Profile unavailable')
+    return context.user.staffProfile ? profileRPC('clinic_profile_update_clinic', { p_patch: patch }) : createCloudWrites(supabase).saveClinic(clinic)
+  },
+
   // Sends a reset link to the account's registered email (identity = inbox).
   async resetPassword(email) {
     const redirectTo = passwordResetRedirect(window.location)

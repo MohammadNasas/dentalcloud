@@ -16,7 +16,7 @@ const RISK_KEYS = ['anticoagulant', 'valve', 'diabetes1', 'diabetes2', 'bisphosp
 
 export default function Overview({ patient, onTab }) {
   const { t, lang, L } = useI18n()
-  const { recordsForPatient, can } = useStore()
+  const { recordsForPatient, can, allowed } = useStore()
   const records = recordsForPatient(patient.id)
   const priority = computePriorityTeeth(records, 3)
 
@@ -55,7 +55,7 @@ export default function Overview({ patient, onTab }) {
       <div className="space-y-5 lg:col-span-2">
         <ImportedRecordsPanel patient={patient} />
         {/* Priority teeth */}
-        <div className="card overflow-hidden">
+        {allowed('treatments.view') && <div className="card overflow-hidden">
           <div className="flex items-center gap-2 border-b border-ink-100 px-5 py-3.5">
             <Sparkles size={18} className="text-amber-500" />
             <h3 className="font-bold text-ink-800">{t('patient.priorityTeeth')}</h3>
@@ -87,10 +87,10 @@ export default function Overview({ patient, onTab }) {
               )}
             </FeatureLock>
           </div>
-        </div>
+        </div>}
 
         {/* Recent activity */}
-        <div className="card overflow-hidden">
+        {allowed('treatments.view') && <div className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5">
             <h3 className="flex items-center gap-2 font-bold text-ink-800"><Activity size={18} className="text-brand-500" /> {t('patient.timeline')}</h3>
             <button onClick={() => onTab('timeline')} className="text-sm font-bold text-brand-600 hover:underline">{t('common.view')}</button>
@@ -110,7 +110,7 @@ export default function Overview({ patient, onTab }) {
               )
             })}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Side: alerts */}
@@ -125,7 +125,7 @@ export default function Overview({ patient, onTab }) {
           </div>
         )}
 
-        <div className="card p-4">
+        {allowed('clinical.view') ? <><div className="card p-4">
           <h3 className="mb-3 flex items-center gap-2 font-bold text-ink-800"><ShieldAlert size={18} className="text-rose-500" /> {lang === 'ar' ? 'تنبيهات طبية' : 'Medical alerts'}</h3>
           {alerts.length === 0 ? (
             <p className="py-3 text-center text-sm text-ink-400">{lang === 'ar' ? 'لا تنبيهات' : 'No alerts'}</p>
@@ -151,6 +151,7 @@ export default function Overview({ patient, onTab }) {
           )}
           <button onClick={() => onTab('history')} className="btn-ghost mt-3 w-full text-brand-600"><ArrowUpRight size={15} /> {t('patient.history')}</button>
         </div>
+        </> : <p className="card p-4 text-sm leading-7 text-ink-500">{lang === 'ar' ? 'عرض التاريخ المرضي والتنبيهات الطبية غير متاح ضمن صلاحيات بروفايلك.' : 'Your profile does not have permission to view clinical history or medical alerts.'}</p>}
       </div>
     </div>
   )

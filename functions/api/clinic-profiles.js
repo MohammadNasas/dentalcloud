@@ -1,5 +1,6 @@
 import { ApiError, bodyJSON, database, handle, response, uuid } from '../_lib/loyaltyAccess.js'
 import { authAdmin, deviceTokenHash, legacyProfile, listedProfiles } from '../_lib/clinicProfileAuth.js'
+import { defaultPermissions, validPermissionMap } from '../../shared/profilePermissions.js'
 
 export const onRequestOptions = ({ request }) => response(request, {})
 
@@ -16,7 +17,11 @@ export const onRequestPost = ({ request, env }) => handle(request, async () => {
   const members = await db(`clinic_profiles?clinic_id=eq.${cid}&select=user_id,active`)
   if (input.action === 'list' || input.action === 'device') {
     const doctors = await db(`doctors?clinic_id=eq.${cid}&select=id,data,created_at`)
-    const profiles = listedProfiles(doctors, members, context.user.id)
+    const custom = input.action === 'list' ? await db(`clinic_profile_permissions?clinic_id=eq.${cid}&select=user_id,permissions`) : []
+    const profiles = listedProfiles(doctors, members, context.user.id).map(p => ({ ...p,
+      permissions: custom.find(row => row.user_id === p.id)?.permissions || defaultPermissions(p.role),
+      customPermissions: custom.some(row => row.user_id === p.id),
+    }))
     if (input.action === 'list') return { ok: true, profiles }
     const ids = profiles.filter(p => p.passwordless && p.active).map(p => p.id)
     if (!ids.length) return { ok: true, device: null }
@@ -53,6 +58,11 @@ export const onRequestPost = ({ request, env }) => handle(request, async () => {
     return { ok: true, id }
   }
   if (!uuid(input.id) || input.id === context.user.id) throw new ApiError('unknown_profile', 404)
+  if (input.action === 'permissions') {
+    if (!validPermissionMap(input.permissions)) throw new ApiError('invalid_permissions')
+    await scoped('rpc/clinic_profile_set_permissions', 'POST', { p_doctor: input.id, p_permissions: input.permissions })
+    return { ok: true }
+  }
   const member = members.find(p => p.user_id === input.id)
   if (input.action !== 'delete' && member) {
     const [record] = await db(`doctors?id=eq.${input.id}&clinic_id=eq.${cid}&select=data`)

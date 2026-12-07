@@ -14,7 +14,7 @@ export default function TreatmentPricingPlanner({ month, currency, expenses }) {
 }
 
 function Planner({ month, currency, expenses }) {
-  const { clinic, updateClinic, readOnly, demoMode, can } = useStore()
+  const { clinic, updateClinic, readOnly, demoMode, can, allowed } = useStore()
   const { lang } = useI18n()
   const ar = lang === 'ar', text = (a, e) => ar ? a : e
   const money = value => financeMoney(value, currency, lang)
@@ -26,7 +26,7 @@ function Planner({ month, currency, expenses }) {
   const [selected, setSelected] = useState(catalog[0]?.key || '')
   const [message, setMessage] = useState('')
   const { saving, runSave } = useSaveAction()
-  const locked = readOnly || demoMode || !can('priceCatalog') || saving
+  const locked = readOnly || demoMode || !can('priceCatalog') || !allowed('prices.manage') || saving
   const treatment = draft.treatments?.[selected] || { minutes: '', visits: '', direct: '', max: '' }
   const row = catalog.find(p => p.key === selected)
   const excluded = draft.excludedIds || []

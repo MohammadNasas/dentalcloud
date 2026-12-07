@@ -11,8 +11,8 @@ import LoyaltyCard from './LoyaltyCard'
 
 export default function LoyaltySettings() {
   const { lang } = useI18n(); const ar = lang === 'ar'
-  const { clinic, currentUser, readOnly, demoMode } = useStore()
-  const owner = Boolean(currentUser?.isOwner)
+  const { clinic, currentUser, readOnly, demoMode, allowed } = useStore()
+  const owner = allowed('loyalty.settings')
   const [enabled, setEnabled] = useState(false); const [target, setTarget] = useState(5)
   const [reward, setReward] = useState(''); const [categories, setCategories] = useState(LOYALTY_CATEGORIES.map(c => c.value))
   const [error, setError] = useState(''); const [loaded, setLoaded] = useState(false)
@@ -40,7 +40,7 @@ export default function LoyaltySettings() {
     catch(e) { setError(loyaltyError(e, lang)) } finally { setBusy(false) }
   }
   async function setReminders(review,appointment) {
-    if(busy || readOnly || !owner) return
+    if(busy || readOnly || !allowed('reminders.manage')) return
     setBusy(true);setError('')
     try {await loyaltyRpc('set_loyalty_push_settings',{p_review:review,p_appointment:appointment});setPushReview(review);setPushAppointment(appointment)}
     catch(e){setError(loyaltyError(e,lang))} finally {setBusy(false)}
@@ -62,7 +62,7 @@ export default function LoyaltySettings() {
         <div><p className="mb-3 text-xs font-semibold text-ink-400">{ar ? 'معاينة بطاقة المريض' : 'Patient card preview'}</p><LoyaltyCard compact lang={lang} card={{ target, visits: Math.min(3,Number(target)), reward: reward || (ar ? 'مكافأتك المميزة' : 'Your special reward'), clinicName: clinic.name, clinicNameAr: clinic.nameAr, enabled }} /></div>
       </div>
       {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-      <fieldset disabled={busy || readOnly || !owner || !hasProgram} className="mt-6 space-y-3 border-t border-ink-100 pt-5">
+      <fieldset disabled={busy || readOnly || !allowed('reminders.manage') || !hasProgram} className="mt-6 space-y-3 border-t border-ink-100 pt-5">
         <legend className="pt-4 font-bold text-ink-700">{ar?'تذكيرات المريض':'Patient reminders'} <HelpButton id="41-whatsapp-settings" /></legend>
         <p className="text-xs leading-6 text-ink-500">{ar?'تصل فقط للمريض الذي وافق على الإشعارات من بطاقته. يمكنك إيقاف كل نوع لعيادتك. احفظ عرض الولاء أولًا لتعديلها.':'Only patients who opt in on their card receive notifications. You can pause each type for your clinic. Save your loyalty program first.'}</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pushAppointment} onChange={e=>setReminders(pushReview,e.target.checked)}/>{ar?'تذكير بالموعد قبل يوم':'Appointment reminder one day before'}</label>

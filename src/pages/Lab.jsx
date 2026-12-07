@@ -56,7 +56,7 @@ export default function Lab() {
 function LabContent() {
   const { lang } = useI18n()
   const { labOrders = [], addLabOrder, updateLabOrder, deleteLabOrder,
-          clinic, updateClinic, currentUser, getPatient } = useStore()
+          clinic, updateClinic, currentUser, getPatient, allowed, readOnly } = useStore()
   const staff = Boolean(currentUser?.staffProfile)
   const currency = clinic?.settings?.currency || 'JOD'
   const labs = clinic?.labs || []
@@ -95,10 +95,10 @@ function LabContent() {
         title={lang === 'ar' ? 'إدارة المختبر' : 'Lab Management'}
         subtitle={staff ? (lang === 'ar' ? 'طلبات المختبر لمرضى العيادة المتاحين لك' : 'Lab orders for patients you can manage') : lang === 'ar' ? 'تتبّع طلبات المختبر والمدفوعات' : 'Track lab orders and payments'}
         actions={<div className="flex flex-wrap gap-2">
-          {!staff && <button onClick={() => setLabsOpen(true)} className="btn bg-white/15 font-bold text-white ring-1 ring-white/20 hover:bg-white/25">
+          {allowed('labs.manage') && !readOnly && <button onClick={() => setLabsOpen(true)} className="btn bg-white/15 font-bold text-white ring-1 ring-white/20 hover:bg-white/25">
             <BookUser size={16} /> {lang === 'ar' ? 'المختبرات' : 'Labs'}
           </button>}
-          <button onClick={() => setAddOpen(true)} className="btn bg-white font-bold text-brand-700 hover:bg-white/90">
+          <button disabled={readOnly || !allowed('lab.create')} onClick={() => setAddOpen(true)} className="btn bg-white font-bold text-brand-700 hover:bg-white/90">
             <Plus size={16} /> {lang === 'ar' ? 'طلب جديد' : 'New Order'}
           </button>
         </div>}
@@ -125,7 +125,7 @@ function LabContent() {
             <h2 className="flex items-center gap-2 font-bold text-ink-800"><BookUser size={18} className="text-violet-500" /> {lang === 'ar' ? 'المختبرات المحفوظة' : 'Saved Labs'}</h2>
             <p className="mt-0.5 text-xs text-ink-400">{staff ? (lang === 'ar' ? 'اختر مختبرًا محفوظًا عند إضافة الطلب، أو أدخل بيانات مختبر آخر.' : 'Choose a saved lab in your order, or enter another lab’s details.') : lang === 'ar' ? 'احفظ اسم المختبر ورقم واتسابه مرة واحدة ثم اختره داخل أي طلب.' : 'Save each lab and its WhatsApp number once, then select it in any order.'}</p>
           </div>
-          {!staff && <button onClick={() => setLabsOpen(true)} className="btn-outline !py-2"><Plus size={15} /> {lang === 'ar' ? 'إضافة / تعديل' : 'Add / edit'}</button>}
+          {allowed('labs.manage') && !readOnly && <button onClick={() => setLabsOpen(true)} className="btn-outline !py-2"><Plus size={15} /> {lang === 'ar' ? 'إضافة / تعديل' : 'Add / edit'}</button>}
         </div>
         {labs.length > 0 ? (
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -144,7 +144,7 @@ function LabContent() {
             ))}
           </div>
         ) : (
-          <button disabled={staff} onClick={() => setLabsOpen(true)} className="mt-3 w-full rounded-xl border border-dashed border-violet-200 bg-violet-50/40 p-4 text-sm font-semibold text-violet-600 hover:bg-violet-50">
+          <button disabled={readOnly || !allowed('labs.manage')} onClick={() => setLabsOpen(true)} className="mt-3 w-full rounded-xl border border-dashed border-violet-200 bg-violet-50/40 p-4 text-sm font-semibold text-violet-600 hover:bg-violet-50">
             {staff ? (lang === 'ar' ? 'يمكنك إدخال بيانات المختبر داخل الطلب.' : 'You can enter lab details inside an order.') : lang === 'ar' ? '+ أضف أول مختبر ورقم واتسابه' : '+ Add the first lab and WhatsApp number'}
           </button>
         )}
@@ -182,9 +182,9 @@ function LabContent() {
               currency={currency} lang={lang} clinic={clinic} labs={labs}
               expanded={expandedId === order.id}
               onToggle={() => setExpandedId(expandedId === order.id ? null : order.id)}
-              onEdit={() => setEditingId(order.id)}
-              onDelete={staff ? null : () => deleteLabOrder(order.id)}
-              onStatusChange={(s) => updateLabOrder(order.id, { status: s })}
+              onEdit={allowed('lab.edit') && !readOnly ? () => setEditingId(order.id) : null}
+              onDelete={allowed('lab.delete') && !readOnly ? () => deleteLabOrder(order.id) : null}
+              onStatusChange={allowed('lab.edit') && !readOnly ? (s) => updateLabOrder(order.id, { status: s }) : null}
             />
           ))}
         </div>
@@ -195,13 +195,13 @@ function LabContent() {
         <LabOrderModal
           order={editingId ? labOrders.find((o) => o.id === editingId) : null}
           currency={currency} lang={lang} clinic={clinic} labs={labs}
-          onManageLabs={staff ? null : () => { setAddOpen(false); setEditingId(null); setLabsOpen(true) }}
+          onManageLabs={!allowed('labs.manage') || readOnly ? null : () => { setAddOpen(false); setEditingId(null); setLabsOpen(true) }}
           onSave={(data) => editingId ? updateLabOrder(editingId, data) : addLabOrder(data)}
           onClose={() => { setAddOpen(false); setEditingId(null) }}
         />
       )}
 
-      {labsOpen && !staff && (
+      {labsOpen && allowed('labs.manage') && !readOnly && (
         <LabsDirectoryModal
           labs={labs} lang={lang}
           onSave={(nextLabs) => updateClinic({ labs: nextLabs })}
@@ -299,7 +299,7 @@ function LabOrderCard({ order, patient, currency, lang, clinic, labs, expanded, 
               title={lang === 'ar' ? 'إرسال الطلب للمختبر عبر واتساب' : 'Send order to lab on WhatsApp'}
               className="rounded-lg bg-emerald-50 p-1.5 text-emerald-600 hover:bg-emerald-100"><WhatsAppIcon size={15} /></a>
           )}
-          <button onClick={onEdit} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-50 hover:text-brand-600"><Edit2 size={15} /></button>
+          <button disabled={!onEdit} onClick={onEdit} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-50 hover:text-brand-600"><Edit2 size={15} /></button>
           {onDelete && <button onClick={onDelete} className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-500"><Trash2 size={15} /></button>}
           <button onClick={onToggle} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-50">
             {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -313,7 +313,7 @@ function LabOrderCard({ order, patient, currency, lang, clinic, labs, expanded, 
           <div className="flex flex-wrap gap-2">
             <span className="text-xs font-bold text-ink-500 self-center">{lang === 'ar' ? 'الحالة:' : 'Status:'}</span>
             {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-              <button key={k} onClick={() => onStatusChange(k)}
+              <button key={k} disabled={!onStatusChange} onClick={() => onStatusChange?.(k)}
                 className={cx('rounded-lg px-2.5 py-1 text-xs font-bold transition-colors',
                   order.status === k ? 'bg-brand-600 text-white' : 'bg-white text-ink-500 hover:bg-brand-50 hover:text-brand-600')}>
                 {lang === 'ar' ? v.ar : v.en}
@@ -345,9 +345,9 @@ function LabOrderCard({ order, patient, currency, lang, clinic, labs, expanded, 
 }
 
 function LabOrderModal({ order, currency, lang, clinic, labs, onManageLabs, onSave, onClose }) {
-  const { patients, currentUser, canViewPatientFinance } = useStore()
+  const { patients, currentUser, canViewPatientFinance, canEditPatient, allowed, readOnly } = useStore()
   const staff = Boolean(currentUser?.staffProfile)
-  const availablePatients = patients.filter(p => !staff || canViewPatientFinance(p))
+  const availablePatients = patients.filter(p => !staff || canEditPatient(p))
   const { saving, runSave } = useSaveAction()
   const matchedLab = order && (labs.find((lab) => lab.id === order.labId) || labs.find((lab) => lab.name === order.labName))
   const draft = useFormDraft('lab-order:' + (order?.id || 'new'), () => ({ id: order?.id || backend.genId('labOrder'), patientId: order?.patientId || '', ...(order ? {
@@ -368,7 +368,7 @@ function LabOrderModal({ order, currency, lang, clinic, labs, onManageLabs, onSa
   const form = draft.value
   const setForm = draft.set
   const draftId = form.id
-  const invalidOrder = !form.labId || !form.labName?.trim() || (staff && !availablePatients.some(p => p.id === form.patientId))
+  const invalidOrder = readOnly || !allowed(order ? 'lab.edit' : 'lab.create') || !form.labId || !form.labName?.trim() || (staff && !availablePatients.some(p => p.id === form.patientId))
 
   const f = (k, v) => setForm((prev) => ({ ...prev, [k]: v }))
 
@@ -448,7 +448,7 @@ function LabOrderModal({ order, currency, lang, clinic, labs, onManageLabs, onSa
       <DraftNotice draft={draft} />
       <fieldset disabled={saving || draft.blocked}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label={lang === 'ar' ? 'المريض' : 'Patient'} required={staff} hint={staff ? (lang === 'ar' ? 'يمكنك إدارة طلبات المرضى المسجّلين باسمك فقط.' : 'Only patients assigned to your profile are available.') : undefined}>
+        <Field label={lang === 'ar' ? 'المريض' : 'Patient'} required={staff} hint={staff ? (lang === 'ar' ? 'اختر مريضًا ضمن نطاق صلاحيات بروفايلك.' : 'Choose a patient within your profile access scope.') : undefined}>
           <select className="input" value={form.patientId || ''} disabled={staff && Boolean(order)} onChange={e => f('patientId', e.target.value)}>
             <option value="">{staff ? (lang === 'ar' ? 'اختر المريض' : 'Choose patient') : (lang === 'ar' ? 'طلب عام للعيادة' : 'General clinic order')}</option>
             {availablePatients.map(p => <option key={p.id} value={p.id}>{lang === 'ar' ? p.nameAr || p.name : p.name}</option>)}

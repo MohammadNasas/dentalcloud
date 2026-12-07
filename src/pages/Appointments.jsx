@@ -29,7 +29,7 @@ export default function Appointments() {
 function Calendar() {
   const { t, lang, isRTL } = useI18n()
   const navigate = useNavigate()
-  const { appointments, doctors, getPatient, getDoctor, can } = useStore()
+  const { appointments, doctors, getPatient, getDoctor, can, allowed, readOnly } = useStore()
   const locale = lang === 'ar' ? ar : enUS
   const [cursor, setCursor] = useState(new Date())
   const [selectedDay, setSelectedDay] = useState(new Date())
@@ -75,7 +75,7 @@ function Calendar() {
         icon={<CalendarDays size={22} />}
         title={t('nav.appointments')}
         subtitle={lang === 'ar' ? `${monthCount} موعد هذا الشهر` : `${monthCount} appointments this month`}
-        actions={<button onClick={() => setModal({ date: selectedDay })} className="btn bg-white font-bold text-brand-700 hover:bg-white/90"><Plus size={16} /> {t('appt.new')}</button>}
+        actions={<button disabled={readOnly || !allowed('appointments.create')} onClick={() => setModal({ date: selectedDay })} className="btn bg-white font-bold text-brand-700 hover:bg-white/90"><Plus size={16} /> {t('appt.new')}</button>}
       />
 
       {/* Toolbar */}
@@ -162,7 +162,7 @@ function Calendar() {
           <div className="max-h-[460px] divide-y divide-ink-50 overflow-y-auto">
             {dayAppts.length === 0 ? (
               <EmptyState icon={<CalendarPlus size={24} />} title={t('appt.noAppointments')}
-                action={<button onClick={() => setModal({ date: selectedDay })} className="btn-soft"><Plus size={15} /> {t('appt.new')}</button>} />
+                action={<button disabled={readOnly || !allowed('appointments.create')} onClick={() => setModal({ date: selectedDay })} className="btn-soft"><Plus size={15} /> {t('appt.new')}</button>} />
             ) : dayAppts.map((a) => {
               const p = getPatient(a.patientId); const d = getDoctor(a.doctorId)
               return (

@@ -13,7 +13,7 @@ import { LOYALTY_CATEGORIES } from '../lib/loyalty'
 
 export default function AppointmentModal({ open, onClose, appointment, defaultDate, defaultPatientId }) {
   const { t, lang } = useI18n()
-  const { patients, doctors, appointments, addAppointment, updateAppointment, deleteAppointment, currentUser, can, refreshAppointments } = useStore()
+  const { patients, doctors, appointments, addAppointment, updateAppointment, deleteAppointment, currentUser, can, refreshAppointments, allowed, readOnly } = useStore()
   const [calendarReady, setCalendarReady] = useState(false)
   const [calendarError, setCalendarError] = useState(false)
   useEffect(() => {
@@ -86,15 +86,15 @@ export default function AppointmentModal({ open, onClose, appointment, defaultDa
       icon={<CalendarPlus size={18} className="text-brand-500" />}
       footer={
         <>
-          {appointment && !currentUser?.staffProfile && <button onClick={remove} disabled={saving} className="btn-ghost me-auto text-rose-500 hover:bg-rose-50"><Trash2 size={15} /> {t('common.delete')}</button>}
+          {appointment && allowed('appointments.delete') && !readOnly && <button onClick={remove} disabled={saving} className="btn-ghost me-auto text-rose-500 hover:bg-rose-50"><Trash2 size={15} /> {t('common.delete')}</button>}
           <button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button>
-          <button onClick={save} disabled={!calendarReady || saving || draft.blocked || !form.patientId || !validTime || needsConfirmation} className="btn-primary">{saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
+          <button onClick={save} disabled={readOnly || !allowed(appointment ? 'appointments.edit' : 'appointments.create') || !calendarReady || saving || draft.blocked || !form.patientId || !validTime || needsConfirmation} className="btn-primary">{saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
         </>
       }
     >
       {calendarError && <p role="alert" className="mb-3 text-sm text-rose-600">{lang === 'ar' ? 'تعذّر تحديث التقويم المشترك. أغلق النافذة وحاول مجددًا.' : 'Could not refresh the shared calendar. Close this window and try again.'}</p>}
       <DraftNotice draft={draft} />
-      <fieldset disabled={saving || draft.blocked} className="space-y-3">
+      <fieldset disabled={readOnly || !allowed(appointment ? 'appointments.edit' : 'appointments.create') || saving || draft.blocked} className="space-y-3">
         <Field label={t('appt.selectPatient')}>
           <select className="input" value={form.patientId} onChange={(e) => set('patientId', e.target.value)}>
             {patients.map((p) => <option key={p.id} value={p.id}>{lang === 'ar' ? p.nameAr || p.name : p.name} — #{p.fileNo}</option>)}

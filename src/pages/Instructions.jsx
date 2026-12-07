@@ -19,7 +19,7 @@ const FREE_SHEETS = ['extraction', 'rct', 'scaling']
 
 export default function Instructions() {
   const { t, lang } = useI18n()
-  const { clinic, updateClinic, can, patients } = useStore()
+  const { clinic, updateClinic, can, patients, allowed, readOnly } = useStore()
   const fullInstr = can('instructionsFull')
   const [editing, setEditing] = useState(null)
   const [sendingSheet, setSendingSheet] = useState(null)
@@ -44,7 +44,7 @@ export default function Instructions() {
         icon={<FileText size={22} />}
         title={t('nav.instructions')}
         subtitle={lang === 'ar' ? 'أوراق جاهزة قابلة للتعديل والطباعة، مع إضافة أوراقك الخاصة.' : 'Ready, editable & printable sheets — plus add your own.'}
-        actions={fullInstr ? <button onClick={() => setEditing({ type: 'custom', id: null })} className="btn bg-white font-bold text-brand-700 hover:bg-white/90"><Plus size={16} /> {lang === 'ar' ? 'إضافة ورقة' : 'Add sheet'}</button> : undefined}
+        actions={fullInstr && allowed('instructions.manage') && !readOnly ? <button disabled={readOnly || !allowed('instructions.manage')} onClick={() => setEditing({ type: 'custom', id: null })} className="btn bg-white font-bold text-brand-700 hover:bg-white/90"><Plus size={16} /> {lang === 'ar' ? 'إضافة ورقة' : 'Add sheet'}</button> : undefined}
       />
 
       {/* Custom sheets */}
@@ -63,8 +63,8 @@ export default function Instructions() {
                   <button onClick={() => doPrint(s.title, s.points)} className="btn-soft !py-1.5 flex-1 text-xs"><Printer size={13} /> {t('common.print')}</button>
                   <button onClick={() => setSendingSheet({ title: s.title, points: s.points })} title={lang === 'ar' ? 'إرسال للمريض على واتساب' : 'Send to patient on WhatsApp'}
                     className="btn !px-2.5 !py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs"><WhatsAppIcon size={14} />{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</button>
-                  <button onClick={() => setEditing({ type: 'custom', id: s.id })} className="btn-outline !py-1.5 !px-2.5"><Pencil size={13} /></button>
-                  <button onClick={() => deleteCustom(s.id)} className="btn-ghost !py-1.5 !px-2.5 text-rose-500 hover:bg-rose-50"><Trash2 size={13} /></button>
+                  <button disabled={readOnly || !allowed('instructions.manage')} onClick={() => setEditing({ type: 'custom', id: s.id })} className="btn-outline !py-1.5 !px-2.5"><Pencil size={13} /></button>
+                  <button disabled={readOnly || !allowed('instructions.manage')} onClick={() => deleteCustom(s.id)} className="btn-ghost !py-1.5 !px-2.5 text-rose-500 hover:bg-rose-50"><Trash2 size={13} /></button>
                 </div>
               </div>
             ))}
@@ -96,7 +96,7 @@ export default function Instructions() {
                       <button onClick={() => doPrint(sheet.title, sheet.points)} className="btn-soft !py-1.5 flex-1 text-xs"><Printer size={13} /> {t('common.print')}</button>
                       <button onClick={() => setSendingSheet({ title: sheet.title, points: sheet.points })} title={lang === 'ar' ? 'إرسال للمريض على واتساب' : 'Send to patient on WhatsApp'}
                         className="btn !px-2.5 !py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs"><WhatsAppIcon size={14} />{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</button>
-                      <button onClick={() => setEditing({ type: 'default', key })} className="btn-outline !py-1.5 !px-2.5"><Pencil size={13} /></button>
+                      <button disabled={readOnly || !allowed('instructions.manage')} onClick={() => setEditing({ type: 'default', key })} className="btn-outline !py-1.5 !px-2.5"><Pencil size={13} /></button>
                     </>
                   )}
                 </div>

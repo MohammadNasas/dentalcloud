@@ -10,7 +10,7 @@ import PaymentModal from '../PaymentModal'
 
 export default function PaymentsPanel({ patient }) {
   const { t, lang, L } = useI18n()
-  const { paymentsForPatient, balanceForPatient, deletePayment, clinic, currentUser } = useStore()
+  const { paymentsForPatient, balanceForPatient, deletePayment, clinic, currentUser, allowed, readOnly } = useStore()
   const [open, setOpen] = useState(false)
   const currency = clinic?.settings?.currency || 'JOD'
 
@@ -41,7 +41,7 @@ export default function PaymentsPanel({ patient }) {
 
       <div className="flex items-center justify-between">
         <h3 className="font-bold text-ink-800">{t('pay.history')}</h3>
-        <button onClick={() => setOpen(true)} className="btn-primary"><Plus size={16} /> {t('pay.record')}</button>
+        <button disabled={readOnly || !allowed('payments.create')} onClick={() => setOpen(true)} className="btn-primary"><Plus size={16} /> {t('pay.record')}</button>
       </div>
 
       <div className="card overflow-hidden">
@@ -62,7 +62,7 @@ export default function PaymentsPanel({ patient }) {
                     {p.note && <span>· {p.note}</span>}
                   </div>
                 </div>
-                {!currentUser?.staffProfile && <button onClick={() => deletePayment(p.id)} className="rounded-lg p-1.5 text-ink-300 hover:bg-rose-50 hover:text-rose-500"><Trash2 size={15} /></button>}
+                {allowed('payments.delete') && !readOnly && <button onClick={() => deletePayment(p.id)} className="rounded-lg p-1.5 text-ink-300 hover:bg-rose-50 hover:text-rose-500"><Trash2 size={15} /></button>}
               </div>
             ))}
           </div>

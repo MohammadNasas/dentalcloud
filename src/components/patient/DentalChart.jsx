@@ -53,7 +53,7 @@ function computeDisplay(records, viewMode) {
 
 export default function DentalChart({ patient }) {
   const { t, lang } = useI18n()
-  const { recordsForPatient, clinic, updateClinic, currentUser, patientReadOnly } = useStore()
+  const { recordsForPatient, clinic, updateClinic, currentUser, patientReadOnly, allowed, readOnly } = useStore()
   const [dentition, setDentition] = useState('permanent')
   const [viewMode, setViewMode] = useState('condition')
   const [selected, setSelected] = useState(null)
@@ -61,7 +61,7 @@ export default function DentalChart({ patient }) {
   const [selectedTeeth, setSelectedTeeth] = useState([])
   const [batchOpen, setBatchOpen] = useState(false)
   useEffect(() => { setSelected(null); setSelectedTeeth([]); setMultiSelect(false); setBatchOpen(false) }, [patient.id, currentUser?.id])
-  const selectTooth = id => multiSelect && !patientReadOnly
+  const selectTooth = id => multiSelect && !patientReadOnly && allowed('treatments.create') && !readOnly
     ? setSelectedTeeth(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])
     : setSelected(id)
   const [localNumbering, setLocalNumbering] = useState(null)
@@ -133,7 +133,7 @@ export default function DentalChart({ patient }) {
             options={Object.entries(NUMBERING_SYSTEMS).map(([k, v]) => ({ value: k, label: v[lang] }))} />
         </div>
 
-        {!patientReadOnly && <div className="mb-3 flex flex-wrap items-center gap-2">
+        {!patientReadOnly && allowed('treatments.create') && !readOnly && <div className="mb-3 flex flex-wrap items-center gap-2">
           <button type="button" className={multiSelect ? 'btn-primary text-xs' : 'btn-outline text-xs'} aria-pressed={multiSelect}
             onClick={() => { setMultiSelect(!multiSelect); setSelectedTeeth([]) }}><Layers size={15}/>{lang === 'ar' ? 'تحديد عدة أسنان' : 'Select multiple teeth'}</button>
           {multiSelect && <>
@@ -171,7 +171,7 @@ export default function DentalChart({ patient }) {
         </div>
       </div>
 
-      {batchOpen && !patientReadOnly && selectedTeeth.length > 0 && <ToothModal
+      {batchOpen && !patientReadOnly && allowed('treatments.create') && !readOnly && selectedTeeth.length > 0 && <ToothModal
         key={'batch:' + selectedTeeth.slice().sort().join('-')}
         patient={patient} toothId={selectedTeeth[0]} toothIds={selectedTeeth} dentition={dentition} viewMode={viewMode}
         onClose={() => setBatchOpen(false)}
@@ -192,7 +192,7 @@ export default function DentalChart({ patient }) {
 
 function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, onBatchComplete }) {
   const { t, lang } = useI18n()
-  const { recordsForPatient, addToothRecord, updateToothRecord, deleteToothRecord, doctors, getDoctor, can, clinic, currentUser, patientReadOnly } = useStore()
+  const { recordsForPatient, addToothRecord, updateToothRecord, deleteToothRecord, doctors, getDoctor, can, clinic, currentUser, patientReadOnly, allowed, readOnly } = useStore()
   const multiple = Boolean(toothIds)
   const batchIds = multiple ? [...new Set(toothIds)].sort() : [toothId]
   const tooth = getTooth(toothId)
@@ -319,7 +319,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
   }
 
   function save() { return runSave(async () => {
-    if (patientReadOnly || draft.blocked) return
+    if (patientReadOnly || readOnly || !allowed('treatments.create') || draft.blocked) return
     if (!date || (multiple ? (!batchLocked && invalidSelection) : (status !== 'previous' && (Number(price) < 0 || (price !== '' && !Number.isFinite(Number(price))))))) return
     let details
     if (batchLocked || multiple) {
@@ -412,7 +412,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
         </div>}
 
         {/* Add form */}
-        {!patientReadOnly && <div className="space-y-3">
+        {!patientReadOnly && allowed('treatments.create') && !readOnly && <div className="space-y-3">
           <fieldset disabled={batchLocked} className="space-y-3">
           <p className="text-xs font-bold text-ink-500">{t('chart.addEntry')}</p>
 
@@ -537,7 +537,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
 // One tooth-history row that can be edited inline (status, doctor, price, date,
 // notes) so corrections don't require deleting and re-adding the treatment.
 function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can, onUpdate, onDelete, onInstructions }) {
-  const { patientReadOnly, currentUser } = useStore()
+  const { patientReadOnly, currentUser, allowed, readOnly } = useStore()
   const [editing, setEditing] = useState(false)
   const [status, setStatus] = useState(r.status)
   const [doctorId, setDoctorId] = useState(r.doctorId)
@@ -609,8 +609,8 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
         <span className="h-3 w-3 shrink-0 rounded" style={{ background: recordColor(r) }} />
         <span className="flex-1 text-sm font-bold text-ink-800">{recordName(r, lang)}</span>
         <Badge color={r.status === 'previous' ? 'blue' : r.status === 'done' ? 'green' : 'amber'}>{r.status === 'previous' ? t('chart.previous') : r.status === 'done' ? t('chart.done') : t('chart.planned')}</Badge>
-        {!patientReadOnly && <button onClick={start} title={t('common.edit')} className="text-ink-300 hover:text-brand-600"><Pencil size={13} /></button>}
-        {!currentUser?.staffProfile && <button onClick={() => onDelete(r.id)} className="text-ink-300 hover:text-rose-500"><Trash2 size={14} /></button>}
+        {!patientReadOnly && allowed('treatments.edit') && !readOnly && <button onClick={start} title={t('common.edit')} className="text-ink-300 hover:text-brand-600"><Pencil size={13} /></button>}
+        {allowed('treatments.delete') && !patientReadOnly && !readOnly && <button onClick={() => onDelete(r.id)} className="text-ink-300 hover:text-rose-500"><Trash2 size={14} /></button>}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-400">
         <span>{fmtDate(r.date, lang)}</span>

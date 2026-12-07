@@ -22,12 +22,12 @@ const messages = {
 }
 
 export default function XrayReceiver({ patient, onClose }) {
-  const { clinic, currentUser, readOnly, canViewPatientFinance, updatePatient } = useStore()
+  const { clinic, currentUser, readOnly, canViewPatientFinance, updatePatient, allowed: hasAccess } = useStore()
   const { lang } = useI18n()
   const ar = lang === 'ar', bridge = window.dentalXray
   const patientName = ar ? patient.nameAr || patient.name : patient.name || patient.nameAr
   const text = (a, b) => ar ? a : b
-  const allowed = !readOnly && canViewPatientFinance(patient)
+  const allowed = !readOnly && hasAccess('images.manage')
   const key = `${clinic?.id}:${currentUser?.id}:${patient.id}:${allowed}`
   const current = useRef(key); current.current = key
   const session = useRef(null), working = useRef(false)

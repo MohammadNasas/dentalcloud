@@ -19,7 +19,7 @@ const errors = {
   invalid_image: ['تعذر فك ترميز إحدى الصور. لم نعتبر الفحص محفوظًا؛ تحقق من صيغة التصدير أو مكونات Orthanc.', 'A frame could not be decoded. The study is not marked saved; check its transfer syntax or Orthanc codecs.'],
 }
 export default function DicomReceiver({ patient, session, initial, onBusy }) {
-  const {clinic,currentUser,readOnly,canViewPatientFinance,updatePatient}=useStore()
+  const {clinic,currentUser,readOnly,canViewPatientFinance,updatePatient,allowed}=useStore()
   const {lang}=useI18n(), ar=lang==='ar', text=(a,b)=>ar?a:b, bridge=window.dentalXray
   const [settings,setSettings]=useState(initial?.settings || {sourceHost:'',sourceAet:'',port:11112})
   const [configured,setConfigured]=useState(!!initial?.configured)
@@ -29,7 +29,7 @@ export default function DicomReceiver({ patient, session, initial, onBusy }) {
   const [progress,setProgress]=useState(null)
   const [cursor,setCursor]=useState(0)
   const alive=useRef(true), working=useRef(false), cancelled=useRef(false)
-  const key=`${clinic?.id}:${currentUser?.id}:${patient.id}:${!readOnly && canViewPatientFinance(patient)}`
+  const key=`${clinic?.id}:${currentUser?.id}:${patient.id}:${!readOnly && allowed('images.manage')}`
   const current=useRef(key); current.current=key
   const item=state.pending.find(i=>i.id===selected)
   const checked=value=>{if(value?.error)throw Error(value.error);return value}
@@ -51,7 +51,7 @@ export default function DicomReceiver({ patient, session, initial, onBusy }) {
     return()=>{active=false}
   },[selected,item?.snapshot,session])
   async function act(fn){
-    if(working.current || readOnly || !canViewPatientFinance(patient))return
+    if(working.current || readOnly || !allowed('images.manage'))return
     const requestKey=key
     const valid=()=>alive.current && current.current===requestKey && !cancelled.current
     working.current=true;cancelled.current=false;setBusy(true);setError('');onBusy(true)

@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient'
 import { paymentApiUrl } from './apiUrl'
 import { loadStaffClinic } from './clinicBootstrap.js'
+import { hasPermission, patientInScope } from '../../shared/profilePermissions.js'
 
 const DIRECTORY = 'dc_clinic_profile_directory_v1'
 const CHANNEL = 'dc_profile_session_changed'
@@ -58,7 +59,7 @@ export async function manageProfiles(input) {
 export async function staffBootstrap(clinic) {
   return loadStaffClinic(profileRPC, clinic)
 }
-export const profileTables = { patients: 'patients', toothRecords: 'tooth_records', appointments: 'appointments', payments: 'payments', lab_orders: 'lab_orders' }
+export const profileTables = { patients: 'patients', toothRecords: 'tooth_records', appointments: 'appointments', payments: 'payments', lab_orders: 'lab_orders', expenses: 'clinic_expenses', suggestions: 'suggestions' }
 export function patientFinanceAllowed(user, patient) {
-  return !user?.staffProfile || patient?.canViewFinance === true
+  return !user?.staffProfile || (hasPermission(user, 'payments.view') && patientInScope(user, patient) && patient?.canViewFinance === true)
 }

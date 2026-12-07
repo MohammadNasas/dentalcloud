@@ -15,7 +15,7 @@ import { loyaltyLink, loyaltyProgress, loyaltyWhatsAppMessage, DEMO_LOYALTY_TOKE
 
 export default function PatientLoyalty({ patient }) {
   const { lang } = useI18n(); const ar = lang === 'ar'
-  const { appointments, demoMode, readOnly, clinic } = useStore()
+  const { appointments, demoMode, readOnly, clinic, allowed } = useStore()
   const [card, setCard] = useState(null); const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
   const [share, setShare] = useState(false); const [qr, setQr] = useState('')
@@ -70,7 +70,7 @@ export default function PatientLoyalty({ patient }) {
           ? (ar ? 'لا يوجد رقم هاتف لهذا المريض. أضف رقم واتساب مع رمز الدولة من تعديل ملف المريض.' : 'No phone number is saved. Edit the patient profile and add their WhatsApp number with country code.')
           : (ar ? 'أكمل رقم المريض برمز الدولة أو صحّحه من تعديل ملف المريض، ثم أعد المحاولة.' : 'Edit the patient profile to correct the phone number and include its country code, then try again.')}</p>}
         <p className="text-xs leading-5 text-ink-400">{ar ? 'تفتح رسالة جاهزة؛ اضغط إرسال داخل واتساب.' : 'Opens a prepared message. Press Send in WhatsApp.'}</p>
-        <button disabled={readOnly || !card.enabled || !loyaltyProgress(card).ready} onClick={() => { setAppointmentId(''); setRedeem(true) }} className="btn-primary"><Gift size={17} />{ar ? 'استخدام المكافأة' : 'Redeem reward'}</button>
+        <button disabled={readOnly || !allowed('loyalty.redeem') || !card.enabled || !loyaltyProgress(card).ready} onClick={() => { setAppointmentId(''); setRedeem(true) }} className="btn-primary"><Gift size={17} />{ar ? 'استخدام المكافأة' : 'Redeem reward'}</button>
         {!!card.adjustment && <p className="text-xs text-amber-700">{ar ? 'تم إلغاء زيارات استُخدمت لمكافأة سابقة؛ الزيارات الجديدة تعوّض الفرق أولاً.' : 'Reversed visits were used for a past reward. New visits first cover that adjustment.'}</p>}
         {demoMode && <p className="text-xs text-ink-400">{ar ? 'الرمز يفتح بطاقة تجريبية، بدون بيانات مرضى حقيقية.' : 'The QR opens a demo card, without real patient data.'}</p>}
       </div>
@@ -84,7 +84,7 @@ export default function PatientLoyalty({ patient }) {
         <a className="btn-outline w-full" href={url} target="_blank" rel="noopener noreferrer">{ar ? 'فتح البطاقة' : 'Open card'}</a>
         {qr && <a className="btn-outline w-full" href={qr} download={`DentalCloud-loyalty-${patient.fileNo || 'card'}.png`}>{ar ? 'حفظ صورة الرمز' : 'Save QR image'}</a>}
         <p className="text-xs text-ink-400">{ar ? 'أي شخص يملك الرابط يمكنه رؤية البطاقة فقط. لا تُعرض بيانات الملف الطبي.' : 'Anyone with this link can view the card only. No medical record is shown.'}</p>
-        <button disabled={readOnly} className="text-xs text-ink-500 underline" onClick={() => setRotate(true)}>{ar ? 'إلغاء الرابط القديم وإنشاء رابط جديد' : 'Replace the existing private link'}</button>
+        <button disabled={readOnly || !allowed('loyalty.manage')} className="text-xs text-ink-500 underline" onClick={() => setRotate(true)}>{ar ? 'إلغاء الرابط القديم وإنشاء رابط جديد' : 'Replace the existing private link'}</button>
       </div>
     </Modal>,document.body)}
     {createPortal(<Modal open={rotate} onClose={() => !busy && setRotate(false)} title={ar ? 'تغيير رابط البطاقة؟' : 'Replace card link?'} size="sm">
@@ -96,7 +96,7 @@ export default function PatientLoyalty({ patient }) {
         <p className="font-bold text-brand-700">{card?.reward}</p>
         <p className="text-sm text-ink-500">{ar ? 'اختر الزيارة المكتملة التي قدّمت فيها المكافأة، بعد زيارات الاستحقاق. لا تحصل زيارة الهدية على ختم جديد. لا يغيّر هذا الإجراء الفاتورة؛ سجّل الخصم في الحساب عند الحاجة.' : 'Choose the completed reward visit after the qualifying visits. A reward visit earns no stamp. This does not alter billing; record any discount separately.'}</p>
         <Field label={ar ? 'زيارة المكافأة' : 'Reward visit'}><select className="input" value={appointmentId} onChange={e => setAppointmentId(e.target.value)}><option value="">{ar ? 'اختر الزيارة' : 'Select visit'}</option>{rewardVisits.map(a => <option key={a.id} value={a.id}>{new Date(a.start).toLocaleString(ar ? 'ar' : 'en-GB')}</option>)}</select></Field>
-        <button disabled={busy || !appointmentId || readOnly} className="btn-primary w-full" onClick={() => act(async () => { await loyaltyRpc('redeem_loyalty_reward', { p_patient: patient.id, p_appointment: appointmentId }); setRedeem(false) })}>{busy ? '…' : (ar ? 'تأكيد استخدام المكافأة' : 'Confirm redemption')}</button>
+        <button disabled={busy || !appointmentId || readOnly || !allowed('loyalty.redeem')} className="btn-primary w-full" onClick={() => act(async () => { await loyaltyRpc('redeem_loyalty_reward', { p_patient: patient.id, p_appointment: appointmentId }); setRedeem(false) })}>{busy ? '…' : (ar ? 'تأكيد استخدام المكافأة' : 'Confirm redemption')}</button>
         {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
       </div>
     </Modal>,document.body)}

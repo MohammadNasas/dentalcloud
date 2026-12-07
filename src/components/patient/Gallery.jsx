@@ -23,10 +23,10 @@ const CATEGORIES = {
 
 export default function Gallery({ patient }) {
   const { t, lang, L } = useI18n()
-  const { updatePatient, can, clinic, mode, readOnly, canViewPatientFinance, currentUser } = useStore()
+  const { updatePatient, can, clinic, mode, readOnly, canViewPatientFinance, currentUser, allowed } = useStore()
   const [receiverOpen, setReceiverOpen] = useState(false)
   const [studyOpen,setStudyOpen]=useState(null)
-  const canReceive = !readOnly && canViewPatientFinance(patient)
+  const canReceive = !readOnly && allowed('images.manage')
   const fullGallery = can('photos') // Pro: before/during/after/x-ray. Else: a single X-ray box.
   const photos = patient.photos || []
   const [urls, setUrls] = useState({})
@@ -92,7 +92,7 @@ export default function Gallery({ patient }) {
   }, [patient.id])
 
   async function onFiles(files) {
-    if (readOnly) return
+    if (readOnly || !allowed('images.manage')) return
     if (busyRef.current) return
     const images = files.filter((f) => f.type.startsWith('image/'))
     if (!images.length) return
@@ -137,7 +137,7 @@ export default function Gallery({ patient }) {
   }
 
   async function remove(photo) {
-    if (readOnly) return
+    if (readOnly || !allowed('images.manage')) return
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
@@ -177,7 +177,7 @@ export default function Gallery({ patient }) {
           <input ref={fileRef} type="file" accept="image/*" multiple hidden
             onChange={(e) => { if (e.target.files?.length) { onFiles([...e.target.files]); e.target.value = '' } }} />
           {window.dentalXray && <button type="button" onClick={() => setReceiverOpen(true)} disabled={busy || !canReceive} className="btn-outline"><Scan size={16}/>{lang === 'ar' ? 'استقبال أشعة' : 'Receive X-rays'}</button>}
-          <button onClick={() => fileRef.current?.click()} disabled={busy || readOnly} className="btn-primary ms-auto">
+          <button onClick={() => fileRef.current?.click()} disabled={busy || readOnly || !allowed('images.manage')} className="btn-primary ms-auto">
             <Upload size={16} /> {busy ? (lang === 'ar' ? 'جاري الرفع…' : 'Uploading…') : t('common.upload')}
           </button>
         </div>
@@ -243,7 +243,7 @@ export default function Gallery({ patient }) {
                       </button>
                     </div>
                   )}
-                  <button onClick={() => remove(p)} className="absolute top-2 rounded-lg bg-white/90 p-1.5 text-rose-500 opacity-100 shadow transition-opacity sm:opacity-0 sm:group-hover:opacity-100 end-2"><Trash2 size={14} /></button>
+                  <button disabled={!canReceive} onClick={() => remove(p)} className="absolute top-2 rounded-lg bg-white/90 p-1.5 text-rose-500 opacity-100 shadow transition-opacity sm:opacity-0 sm:group-hover:opacity-100 end-2"><Trash2 size={14} /></button>
                   <span className="absolute bottom-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-white start-1">{fmtDate(p.date, lang)}</span>
                   {p.dicom?.version===2&&<button type="button" onClick={()=>setStudyOpen(p)} className="absolute bottom-1 end-1 rounded bg-brand-700 px-2 py-1 text-[10px] text-white">{p.dicom.frameCount} {lang==='ar'?'شريحة':'frames'}</button>}
                 </div>

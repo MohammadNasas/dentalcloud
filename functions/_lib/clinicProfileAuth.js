@@ -24,7 +24,7 @@ export function listedProfiles(doctors, members, ownerId) {
     const legacy = legacyProfile(d.data)
     if (d.data.profileDeletedAt || (!owner && !member && !legacy)) return []
     return [{ id: d.id, name: d.data.name || d.data.nameAr, color: d.data.color,
-      specialty: d.data.specialty || '', email: legacy ? null : d.data.email, owner,
+      specialty: d.data.specialty || '', role: d.data.role || 'doctor', email: legacy ? null : d.data.email, owner,
       createdAt: d.created_at || null, passwordless: !owner && legacy, needsActivation: legacy && !member,
       active: owner || (member ? member.active === true : legacy) }]
   })

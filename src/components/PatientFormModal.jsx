@@ -19,7 +19,7 @@ const empty = {
 
 export default function PatientFormModal({ open, onClose, patient, onSaved }) {
   const { t, lang } = useI18n()
-  const { addPatient, updatePatient, doctors, currentUser, can } = useStore()
+  const { addPatient, updatePatient, doctors, currentUser, can, allowed, readOnly } = useStore()
   const navigate = useNavigate()
   const draft = useFormDraft('patient:' + (patient?.id || 'new'), () => ({
     ...empty,
@@ -38,6 +38,7 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
   function submit() { return runSave(async () => {
     // One name, mirrored to nameAr, so the edited name shows in every language.
     const data = { ...form, id: form.id, nameAr: form.name, age }
+    if (!allowed('clinical.edit')) delete data.complaint
     if (patient) {
       if (!await updatePatient(patient.id, data)) return
       await draft.clear()
@@ -65,12 +66,12 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
       footer={
         <>
           <button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button>
-          <button onClick={submit} className="btn-primary" disabled={saving || draft.blocked || !form.name}><Save size={16} /> {saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
+          <button onClick={submit} className="btn-primary" disabled={readOnly || !allowed(patient ? 'patients.edit' : 'patients.create') || saving || draft.blocked || !form.name}><Save size={16} /> {saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
         </>
       }
     >
       <DraftNotice draft={draft} />
-      <fieldset disabled={saving || draft.blocked} className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={readOnly || !allowed(patient ? 'patients.edit' : 'patients.create') || saving || draft.blocked} className="grid gap-4 sm:grid-cols-2">
         {!currentUser?.staffProfile && can('multiDoctor') && <Field label={lang === 'ar' ? 'الطبيب المسؤول عن المريض' : 'Assigned clinician'} className="sm:col-span-2"><select className="input" value={form.assignedDoctorId} onChange={e => set('assignedDoctorId',e.target.value)}>{doctors.map(d => <option key={d.id} value={d.id}>{d.nameAr || d.name}</option>)}</select></Field>}
         <Field label={t('patient.name')} required className="sm:col-span-2">
           <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} autoFocus />
@@ -101,7 +102,7 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
           <input className="input" value={form.address} onChange={(e) => set('address', e.target.value)} />
         </Field>
         <Field label={t('patient.complaint')} className="sm:col-span-2">
-          <textarea className="input min-h-[72px] resize-y" value={form.complaint} onChange={(e) => set('complaint', e.target.value)} />
+          <textarea disabled={!allowed('clinical.edit')} className="input min-h-[72px] resize-y" value={form.complaint} onChange={(e) => set('complaint', e.target.value)} />
         </Field>
       </fieldset>
     </Modal>

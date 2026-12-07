@@ -10,17 +10,17 @@ import { Field, Modal } from '../ui'
 export default function AdministrationDiscount({ patient }) {
   const { lang } = useI18n()
   const ar = lang === 'ar'
-  const { clinic, recordsForPatient, updatePatient, currentUser, patientReadOnly, readOnly, demoMode } = useStore()
+  const { clinic, recordsForPatient, updatePatient, currentUser, patientReadOnly, readOnly, demoMode, allowed } = useStore()
   const currency = clinic?.settings?.currency || 'JOD'
   const records = recordsForPatient(patient.id)
   const totals = treatmentTotals(patient, records, currency)
   const [editing, setEditing] = useState(false)
   const saved = patient.administrationDiscount
-  if (patientReadOnly) return null
+  if (patientReadOnly || !allowed('payments.view')) return null
   return <section className="card p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 font-bold text-ink-700"><Percent size={17} className="text-brand-600" />{ar ? 'خصم الطبيب' : 'Doctor discount'}</div>
-      <button className="btn-ghost !py-1.5 text-xs" disabled={readOnly || demoMode} onClick={() => setEditing(true)}><Pencil size={14} />{saved ? (ar ? 'تعديل الخصم' : 'Edit discount') : (ar ? 'إضافة خصم' : 'Add discount')}</button>
+      <button className="btn-ghost !py-1.5 text-xs" disabled={readOnly || demoMode || !allowed('discounts.manage')} onClick={() => setEditing(true)}><Pencil size={14} />{saved ? (ar ? 'تعديل الخصم' : 'Edit discount') : (ar ? 'إضافة خصم' : 'Add discount')}</button>
     </div>
     <div className="mt-3 grid grid-cols-3 gap-2 text-center">
       {[

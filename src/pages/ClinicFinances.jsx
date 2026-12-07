@@ -21,7 +21,7 @@ export default function ClinicFinances() {
 function Finances() {
   const { lang } = useI18n()
   const ar = lang === 'ar'
-  const { clinic, payments, expenses, saveExpense, deleteExpense, readOnly, demoMode } = useStore()
+  const { clinic, payments, expenses, saveExpense, deleteExpense, readOnly, demoMode, allowed } = useStore()
   const currency = clinic?.settings?.currency || 'JOD'
   const [month, setMonth] = useState(() => calendarDate(new Date()).slice(0, 7))
   const [page, setPage] = useState(0)
@@ -49,7 +49,7 @@ function Finances() {
         { title: ar ? 'تحصيل المرضى' : 'Patient collections', value: summary.income, hint: ar ? 'دفعات مستلمة خلال الشهر' : 'Payments received this month', icon: ArrowDownLeft },
         { title: ar ? 'مصاريف التشغيل' : 'Operating expenses', value: summary.operating, hint: ar ? 'المصاريف المدفوعة المسجّلة' : 'Recorded paid expenses', icon: Receipt },
         { title: ar ? 'الصافي المتبقي' : 'Remaining balance', value: summary.net, hint: ar ? 'التحصيل − مصاريف التشغيل' : 'Collections − operating expenses', icon: Wallet, net: true },
-      ].map(({ title, value, hint, icon: Icon, net }) => <section key={title} className={`card min-w-0 p-4 ${net ? '!border-brand-100 !bg-brand-50/70' : ''}`}>
+      ].filter((_,i) => i === 1 || allowed('finances.view')).map(({ title, value, hint, icon: Icon, net }) => <section key={title} className={`card min-w-0 p-4 ${net ? '!border-brand-100 !bg-brand-50/70' : ''}`}>
         <div className="flex items-center justify-between gap-2 text-xs text-ink-500"><span>{title}</span><Icon size={17} className="text-brand-600" /></div>
         <p className={`my-2 break-words text-xl font-extrabold tabular-nums lg:text-2xl ${net ? (value < 0 ? 'text-rose-600' : 'text-brand-700') : 'text-ink-800'}`}>{money(value)}</p>
         <p className="text-[11px] text-ink-500">{hint}</p>
@@ -62,7 +62,7 @@ function Finances() {
       <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3">
         <div><h2 className="text-sm font-bold text-ink-800">{ar ? 'مصاريف العيادة' : 'Clinic expenses'}</h2>
           <p className="mt-1 text-[11px] text-ink-400">{summary.rows.length} {ar ? 'مصاريف هذا الشهر' : 'expenses this month'}</p></div>
-        <button className="btn-primary !py-2 text-xs" disabled={disabled} onClick={() => setEditing({})}><Plus size={16} />{ar ? 'إضافة مصروف' : 'Add expense'}</button>
+        <button className="btn-primary !py-2 text-xs" disabled={disabled || !allowed('expenses.create')} onClick={() => setEditing({})}><Plus size={16} />{ar ? 'إضافة مصروف' : 'Add expense'}</button>
       </div>
       {rows.length ? <div className="overflow-x-auto"><table className="w-full text-start text-xs">
         <thead className="bg-ink-50/70 text-ink-500"><tr>
@@ -82,8 +82,8 @@ function Finances() {
             <td className="whitespace-nowrap px-3 py-2.5 text-ink-500"><time dateTime={expense.date}>{expense.date.slice(8)}/{expense.date.slice(5, 7)}</time></td>
             <td className="whitespace-nowrap px-3 py-2.5 font-bold tabular-nums text-ink-800">{money(expense.amount, expense.currency)}</td>
             <td className="px-2 py-2"><div className="flex justify-end gap-1">
-              <button className="rounded-lg p-2 text-ink-400 hover:bg-brand-50 hover:text-brand-600 disabled:opacity-40" disabled={disabled} onClick={() => setEditing(expense)} aria-label={(ar ? 'تعديل ' : 'Edit ') + label(expense.category)}><Pencil size={15} /></button>
-              <button className="rounded-lg p-2 text-ink-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40" disabled={disabled} onClick={() => setRemoving(expense)} aria-label={(ar ? 'حذف ' : 'Delete ') + label(expense.category)}><Trash2 size={15} /></button>
+              <button className="rounded-lg p-2 text-ink-400 hover:bg-brand-50 hover:text-brand-600 disabled:opacity-40" disabled={disabled || !allowed('expenses.edit')} onClick={() => setEditing(expense)} aria-label={(ar ? 'تعديل ' : 'Edit ') + label(expense.category)}><Pencil size={15} /></button>
+              <button className="rounded-lg p-2 text-ink-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40" disabled={disabled || !allowed('expenses.delete')} onClick={() => setRemoving(expense)} aria-label={(ar ? 'حذف ' : 'Delete ') + label(expense.category)}><Trash2 size={15} /></button>
             </div></td>
           </tr>
         })}</tbody>
@@ -100,7 +100,7 @@ function Finances() {
         <button className="btn-ghost !p-2" disabled={currentPage + 1 === pages} onClick={() => setPage(currentPage + 1)} aria-label={ar ? 'الصفحة التالية' : 'Next page'}><ChevronLeft size={16} /></button>
       </div>}
     </section>
-    <TreatmentPricingPlanner month={month} currency={currency} expenses={summary.rows} />
+    {allowed('prices.manage') && <TreatmentPricingPlanner month={month} currency={currency} expenses={summary.rows} />}
     {editing && <ExpenseEditor expense={editing} currency={currency} saveExpense={saveExpense}
       onSaved={(date) => { setMonth(date.slice(0, 7)); setPage(0); setEditing(null) }} onClose={() => setEditing(null)} />}
     <Modal open={Boolean(removing)} onClose={() => { if (!deleting) setRemoving(null) }} size="sm"

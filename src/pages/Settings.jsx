@@ -31,31 +31,34 @@ const SECTIONS = [
 
 export default function Settings() {
   const { t, lang } = useI18n()
+  const { currentUser, allowed } = useStore()
   const [search] = useSearchParams()
   const [section, setSection] = useState(['loyalty','doctors'].includes(search.get('section')) ? search.get('section') : 'clinic')
   useEffect(() => { if (['loyalty','doctors'].includes(search.get('section'))) setSection(search.get('section')) }, [search])
   useOnboardingAction('clinic', () => setSection('clinic'))
+  const sections = SECTIONS.filter(s => !currentUser?.staffProfile || s.id === 'performance' || ({ clinic:'clinic.manage', prices:'prices.manage', loyalty:'loyalty.settings', suggestions:'suggestions.create' })[s.id] && allowed(({ clinic:'clinic.manage', prices:'prices.manage', loyalty:'loyalty.settings', suggestions:'suggestions.create' })[s.id]) || s.id === 'loyalty' && allowed('reminders.manage'))
+  const activeSection = sections.some(s => s.id === section) ? section : sections[0]?.id
 
   return (
     <div className="space-y-5">
       <div className="-mx-1 flex gap-1 overflow-x-auto pb-1">
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <button key={s.id} onClick={() => setSection(s.id)}
             className={cx('flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all',
-              section === s.id ? 'bg-brand-600 text-white shadow-soft' : 'bg-white text-ink-500 hover:text-brand-600')}>
+              activeSection === s.id ? 'bg-brand-600 text-white shadow-soft' : 'bg-white text-ink-500 hover:text-brand-600')}>
             <s.icon size={16} /> {s.id === 'doctors' ? (lang === 'ar' ? 'بروفايلات العيادة' : 'Clinic profiles') : s.id === 'loyalty' ? (lang === 'ar' ? 'بطاقات الولاء' : 'Loyalty cards') : t(`settings.${s.key}`)}
           </button>
         ))}
       </div>
 
-      <div className="page-enter" key={section}>
-        {section === 'clinic' && <ClinicSection />}
-        {section === 'doctors' && <FeatureLock feature="multiDoctor"><ClinicProfiles /></FeatureLock>}
-        {section === 'prices' && <PricesSection />}
-        {section === 'loyalty' && <FeatureLock feature="appointments"><LoyaltySettings /></FeatureLock>}
-        {section === 'performance' && <PerformanceSection />}
-        {section === 'suggestions' && <SuggestionsSection />}
-        {section === 'plan' && <PlanSection />}
+      <div className="page-enter" key={activeSection}>
+        {activeSection === 'clinic' && <ClinicSection />}
+        {activeSection === 'doctors' && <FeatureLock feature="multiDoctor"><ClinicProfiles /></FeatureLock>}
+        {activeSection === 'prices' && <PricesSection />}
+        {activeSection === 'loyalty' && <FeatureLock feature="appointments"><LoyaltySettings /></FeatureLock>}
+        {activeSection === 'performance' && <PerformanceSection />}
+        {activeSection === 'suggestions' && <SuggestionsSection />}
+        {activeSection === 'plan' && <PlanSection />}
       </div>
     </div>
   )
