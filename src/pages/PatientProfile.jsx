@@ -1,3 +1,4 @@
+import { HelpButton } from '../components/TutorialHelp'
 import { useState } from 'react'
 import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import {
@@ -130,7 +131,7 @@ export default function PatientProfile() {
             {can('appointments') && <button onClick={() => setAppointmentOpen(true)} disabled={store.readOnly} className="btn-primary !py-2"><CalendarPlus size={15}/>{lang === 'ar' ? 'إضافة موعد' : 'Add appointment'}</button>}
             {can('appointments') && <button onClick={() => setTab('loyalty')} className="btn-outline !py-2"><Gift size={15} />{lang === 'ar' ? 'بطاقة الولاء' : 'Loyalty card'}</button>}
             {financeAllowed && <button onClick={() => setEditOpen(true)} className="btn-outline !py-2"><Pencil size={15} /> {t('common.edit')}</button>}
-            {financeAllowed && <button onClick={doExport} disabled={exporting} className="btn-outline !py-2"><FileDown size={15} /> Word</button>}
+            {financeAllowed && <><button onClick={doExport} disabled={exporting} className="btn-outline !py-2"><FileDown size={15} /> Word</button><HelpButton id="28-export" /></>}
             {!store.currentUser?.staffProfile && <button onClick={() => setDeleteOpen(true)} disabled={deleting || store.readOnly} aria-label={lang === 'ar' ? 'حذف ملف المريض' : 'Delete patient file'} className="btn-ghost !py-2 text-rose-500 hover:bg-rose-50"><Trash2 size={15} /></button>}
           </div>
         </div>
@@ -177,6 +178,7 @@ export default function PatientProfile() {
 
       {can('multiDoctor') && !store.demoMode && <PatientAssignment patient={patient} />}
       {!financeAllowed && <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">{lang === 'ar' ? 'عرض الحالة الطبية فقط. الحساب المالي والتعديل متاحان للطبيب المسؤول وصاحب العيادة.' : 'Clinical view only. Finances and editing are available to the assigned clinician and clinic owner.'}</p>}
+      {({ history:'04-history', orthodontics:'11-orthodontics', treatments:'08-treatments', consent:'12-consent', payments:'17-payments', gallery:'13-gallery', timeline:'14-timeline', loyalty:'40-loyalty-card' })[tab] && <div className="flex justify-end"><HelpButton id={({ history:'04-history', orthodontics:'11-orthodontics', treatments:'08-treatments', consent:'12-consent', payments:'17-payments', gallery:'13-gallery', timeline:'14-timeline', loyalty:'40-loyalty-card' })[tab]} /></div>}
       {/* Tab content */}
       <PatientAccessScope patient={patient}>
       <div className="page-enter" key={tab}>
@@ -196,7 +198,7 @@ export default function PatientProfile() {
 
       <PatientFormModal open={editOpen} onClose={() => setEditOpen(false)} patient={patient} />
       <AppointmentModal open={appointmentOpen} onClose={() => setAppointmentOpen(false)} defaultPatientId={patient.id} />
-      <Modal open={deleteOpen} onClose={() => { if (!deleting) setDeleteOpen(false) }} size="sm"
+      <Modal helpId="44-delete-undo" open={deleteOpen} onClose={() => { if (!deleting) setDeleteOpen(false) }} size="sm"
         title={lang === 'ar' ? 'حذف ملف المريض؟' : 'Delete patient file?'}
         icon={<Trash2 size={19} className="text-rose-500" />}
         footer={<>

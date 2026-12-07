@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { HelpButton } from './TutorialHelp'
 import { useNavigate } from 'react-router-dom'
 import { LockKeyhole, Plus, ShieldCheck, Users, ArrowRight, Trash2 } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
@@ -130,7 +131,7 @@ export default function ClinicProfiles() {
     catch { setError(errorText(ar)) } finally { setBusy(false) }
   }
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-extrabold text-ink-900">{ar ? 'بروفايلات العيادة' : 'Clinic profiles'}</h2><p className="mt-2 text-sm text-ink-500">{ar ? 'الأطباء يتعاملون مع كل المرضى ومدفوعاتهم. إيرادات العيادة ومصاريفها وإدارتها لصاحب الحساب فقط.' : 'Doctors can manage all patients and their payments. Clinic revenue, expenses and administration remain owner-only.'}</p></div><button disabled={demoMode || readOnly} onClick={() => { setError(''); setForm({ action: 'create', name: '', password: '', role: 'doctor' }) }} className="btn-primary"><Plus size={16}/>{ar ? 'إضافة بروفايل' : 'Add profile'}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-xl font-extrabold text-ink-900">{ar ? 'بروفايلات العيادة' : 'Clinic profiles'}<HelpButton id="30-doctors" /></h2><p className="mt-2 text-sm text-ink-500">{ar ? 'الأطباء يتعاملون مع كل المرضى ومدفوعاتهم. إيرادات العيادة ومصاريفها وإدارتها لصاحب الحساب فقط.' : 'Doctors can manage all patients and their payments. Clinic revenue, expenses and administration remain owner-only.'}</p></div><button disabled={demoMode || readOnly} onClick={() => { setError(''); setForm({ action: 'create', name: '', password: '', role: 'doctor' }) }} className="btn-primary"><Plus size={16}/>{ar ? 'إضافة بروفايل' : 'Add profile'}</button></div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-600">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-700">{notice}</p>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{profiles.map(p => <div key={p.id} className="card p-5">
@@ -145,7 +146,7 @@ export default function ClinicProfiles() {
       </div>}
     </div>)}</div>
     <p className="text-xs leading-6 text-ink-500">{ar ? 'أسماء الأطباء القديمة محفوظة مع مرضاهم ومواعيدهم. حذف البروفايل يلغي دخوله ولا يحذف ملفات مرضاه. لتجهيز الدخول بضغطة، يسجّل صاحب العيادة دخوله ويضغط «قفل وتبديل البروفايل».' : 'Legacy clinicians retain their patients and appointments. Deleting a profile revokes entry without deleting patient files. The owner signs in and uses “Lock & switch profile” to allow one-click entry.'}</p>
-    <Modal open={Boolean(form)} onClose={() => { if (!busy) setForm(null) }} title={form?.action === 'delete' ? (ar ? 'حذف البروفايل' : 'Delete profile') : ar ? 'إعداد البروفايل' : 'Profile settings'} size="sm">
+    <Modal helpId="30-doctors" open={Boolean(form)} onClose={() => { if (!busy) setForm(null) }} title={form?.action === 'delete' ? (ar ? 'حذف البروفايل' : 'Delete profile') : ar ? 'إعداد البروفايل' : 'Profile settings'} size="sm">
       {form && <form onSubmit={save} className="space-y-4">
         {form.action === 'delete' && <div className="space-y-3 text-sm leading-7 text-ink-600">
           <p>{ar ? 'هل تريد حذف بروفايل' : 'Delete the profile for'} <strong className="text-ink-900">{form.name}</strong>{ar ? '؟' : '?'}</p>

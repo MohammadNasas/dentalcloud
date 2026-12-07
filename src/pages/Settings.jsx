@@ -1,3 +1,4 @@
+import { HelpButton } from '../components/TutorialHelp'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -76,7 +77,7 @@ function ClinicSection() {
 
   return (
     <div className="card max-w-2xl p-6">
-      <h3 className="mb-5 flex items-center gap-2 text-lg font-bold text-ink-800"><Building2 size={20} className="text-brand-500" /> {t('settings.clinic')}</h3>
+      <h3 className="mb-5 flex items-center gap-2 text-lg font-bold text-ink-800"><Building2 size={20} className="text-brand-500" /> {t('settings.clinic')} <HelpButton id="29-clinic-settings" /></h3>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={`${t('settings.clinicName')} (EN)`}><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={`${t('settings.clinicName')} (ع)`}><input className="input" value={nameAr} onChange={(e) => setNameAr(e.target.value)} /></Field>
@@ -101,7 +102,7 @@ function PerformanceSection() {
   const [reduce, setReduce] = useReduceMotion()
   return (
     <div className="card max-w-2xl p-6">
-      <h3 className="mb-2 flex items-center gap-2 text-lg font-bold text-ink-800"><Gauge size={20} className="text-brand-500" /> {t('settings.performance')}</h3>
+      <h3 className="mb-2 flex items-center gap-2 text-lg font-bold text-ink-800"><Gauge size={20} className="text-brand-500" /> {t('settings.performance')} <HelpButton id="33-performance" /></h3>
       <p className="mb-5 text-sm text-ink-400">{t('settings.perfDesc')}</p>
 
       <Field label={t('settings.perfMode')}>
@@ -146,7 +147,7 @@ function DoctorsSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-lg font-bold text-ink-800"><Users size={20} className="text-brand-500" /> {t('settings.doctors')}</h3>
+        <h3 className="flex items-center gap-2 text-lg font-bold text-ink-800"><Users size={20} className="text-brand-500" /> {t('settings.doctors')} <HelpButton id="30-doctors" /></h3>
         {multiAllowed ? (
           <button onClick={() => setOpen(true)} className="btn-primary"><Plus size={16} /> {t('settings.addDoctor')}</button>
         ) : <FeatureLock feature="multiDoctor" soft />}
@@ -222,7 +223,7 @@ function PricesSection() {
 
   return (
     <div className="card max-w-3xl p-6">
-      <h3 className="mb-5 flex items-center gap-2 text-lg font-bold text-ink-800"><DollarSign size={20} className="text-brand-500" /> {t('settings.priceList')}</h3>
+      <h3 className="mb-5 flex items-center gap-2 text-lg font-bold text-ink-800"><DollarSign size={20} className="text-brand-500" /> {t('settings.priceList')} <HelpButton id="31-prices" /></h3>
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -322,7 +323,7 @@ function SuggestionsSection() {
 
   return (
     <div className="card max-w-2xl p-6">
-      <h3 className="mb-2 flex items-center gap-2 text-lg font-bold text-ink-800"><Lightbulb size={20} className="text-amber-500" /> {t('settings.suggestions')}</h3>
+      <h3 className="mb-2 flex items-center gap-2 text-lg font-bold text-ink-800"><Lightbulb size={20} className="text-amber-500" /> {t('settings.suggestions')} <HelpButton id="43-suggestions" /></h3>
       <p className="mb-4 text-sm text-ink-400">{lang === 'ar' ? 'فكرتك تساعدنا على تحسين التطبيق' : 'Your idea helps us improve the app'}</p>
       <textarea disabled={saving} className="input min-h-[120px] resize-y" placeholder={t('settings.suggestionPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       <button onClick={send} disabled={saving || !text.trim()} className="btn-primary mt-3"><Lightbulb size={16} /> {t('settings.sendSuggestion')}</button>
@@ -348,7 +349,7 @@ function PlanSection() {
   return (
     <div className="space-y-4">
       <div className="card max-w-2xl p-6">
-        <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink-800"><Crown size={20} className="text-amber-500" /> {t('settings.yourPlan')}</h3>
+        <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink-800"><Crown size={20} className="text-amber-500" /> {t('settings.yourPlan')} <HelpButton id="38-plan" /></h3>
         <div className="flex items-center justify-between rounded-xl bg-gradient-to-br from-brand-50 to-brand-100/40 p-4">
           <div>
             <p className="text-2xl font-extrabold text-ink-800">{L(tier)}</p>

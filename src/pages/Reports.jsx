@@ -85,7 +85,7 @@ function ReportsInner() {
   return (
     <div className="space-y-6">
       {discounts > 0 && <div className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800">{lang === 'ar' ? 'أجور العلاجات المنجزة: ' : 'Completed treatment fees: '}{money(grossBilled, currency)} · {lang === 'ar' ? 'خصم الطبيب: ' : 'Doctor discounts: '}{money(discounts, currency)} · {lang === 'ar' ? 'الصافي: ' : 'Net: '}{money(billed, currency)}<p className="mt-1 text-xs">{lang === 'ar' ? 'الإيرادات هي الدفعات المقبوضة فعليًا؛ لا يُخصم منها الخصم مرة أخرى.' : 'Revenue is actual payments received; discounts are not deducted again.'}</p></div>}
-      <PageHero
+      <PageHero helpId="24-reports"
         icon={<BarChart3 size={22} />}
         title={t('nav.reports')}
         subtitle={format(cursor, 'MMMM yyyy', { locale })}

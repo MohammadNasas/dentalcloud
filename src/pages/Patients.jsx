@@ -62,7 +62,7 @@ export default function Patients() {
 
   return (
     <div className="space-y-5">
-      <PageHero
+      <PageHero helpId="02-search"
         icon={<Users size={22} />}
         title={t('patient.patients')}
         subtitle={countLabel}

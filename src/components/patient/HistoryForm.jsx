@@ -1,3 +1,4 @@
+import { HelpButton } from '../TutorialHelp'
 import { useState } from 'react'
 import { Stethoscope, HeartPulse, Pill, AlertTriangle, ClipboardCheck, Info, Plus, X } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
@@ -158,7 +159,7 @@ export default function HistoryForm({ patient }) {
 
       {/* Clinical exam */}
       <div className="card p-5">
-        <h3 className="mb-4 flex items-center gap-2 font-bold text-ink-800"><ClipboardCheck size={18} className="text-brand-500" /> {L(CLINICAL_EXAM.title)}</h3>
+        <h3 className="mb-4 flex items-center gap-2 font-bold text-ink-800"><ClipboardCheck size={18} className="text-brand-500" /> {L(CLINICAL_EXAM.title)} <HelpButton id="05-exam" /></h3>
         <div className="space-y-3">
           {CLINICAL_EXAM.sections.map((s) => (
             <div key={s.id}>

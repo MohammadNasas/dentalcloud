@@ -71,7 +71,7 @@ function Calendar() {
 
   return (
     <div className="space-y-4">
-      <PageHero
+      <PageHero helpId="15-appointments"
         icon={<CalendarDays size={22} />}
         title={t('nav.appointments')}
         subtitle={lang === 'ar' ? `${monthCount} موعد هذا الشهر` : `${monthCount} appointments this month`}

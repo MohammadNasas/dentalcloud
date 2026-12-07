@@ -60,7 +60,7 @@ export default function PaymentModal({ patient, onClose }) {
   }) }
 
   return (
-    <Modal open onClose={() => { if (!saving) onClose() }} size="md"
+    <Modal helpId={split ? "18-split-payment" : "17-payments"} open onClose={() => { if (!saving) onClose() }} size="md"
       title={`${t('pay.record')} — ${lang === 'ar' ? patient.nameAr || patient.name : patient.name}`}
       icon={<Wallet size={18} className="text-brand-500" />}
       footer={<><button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button><button onClick={save} disabled={saving || draft.blocked || !date} className="btn-primary">{saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button></>}>

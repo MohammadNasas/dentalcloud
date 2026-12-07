@@ -1,3 +1,4 @@
+import { HelpButton } from './TutorialHelp'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -247,6 +248,7 @@ export default function Layout() {
             <Menu size={20} />
           </button>
           <h1 className="text-lg font-extrabold text-ink-800">{pageTitle}</h1>
+          {({ '/':'34-dashboard', '/download':'37-download', '/packages':'38-plan' })[location.pathname] && <HelpButton id={({ '/':'34-dashboard', '/download':'37-download', '/packages':'38-plan' })[location.pathname]} />}
           <div className="ms-auto flex items-center gap-2">
             {readOnly ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">

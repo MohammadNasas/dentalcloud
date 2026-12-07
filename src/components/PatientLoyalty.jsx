@@ -75,7 +75,7 @@ export default function PatientLoyalty({ patient }) {
         {demoMode && <p className="text-xs text-ink-400">{ar ? 'الرمز يفتح بطاقة تجريبية، بدون بيانات مرضى حقيقية.' : 'The QR opens a demo card, without real patient data.'}</p>}
       </div>
     </div> : !error && <div className="card flex items-center gap-3 p-5"><Gift className="text-brand-600" size={22} /><p className="flex-1 text-sm text-ink-500">{ar ? 'فعّل برنامج الولاء لتظهر بطاقة زيارات لهذا المريض.' : 'Enable loyalty to create a visit card for this patient.'}</p><Link to="/settings?section=loyalty" className="btn-outline">{ar ? 'إعداد الولاء' : 'Set up loyalty'}</Link></div>}
-    {createPortal(<Modal open={share} onClose={() => setShare(false)} title={ar ? 'رمز QR لبطاقة المريض' : 'Patient card QR code'} size="sm">
+    {createPortal(<Modal helpId="40-loyalty-card" open={share} onClose={() => setShare(false)} title={ar ? 'رمز QR لبطاقة المريض' : 'Patient card QR code'} size="sm">
       <div className="space-y-4 text-center">
         <p className="font-bold">{ar ? patient.nameAr || patient.name : patient.name}</p>
         {qr && <img className="mx-auto max-w-full" width="280" height="280" src={qr} alt={ar ? 'رمز بطاقة الولاء' : 'Loyalty card QR code'} />}
@@ -91,7 +91,7 @@ export default function PatientLoyalty({ patient }) {
       <p className="text-sm text-ink-500">{ar ? 'سيتوقف الرابط والرمز القديمان. أعطِ المريض الرمز الجديد.' : 'The old link and QR will stop working. Give the patient the new QR.'}</p>
       <button disabled={busy} className="btn-primary mt-4" onClick={() => act(async () => { await loyaltyRpc('rotate_loyalty_token', { p_patient: patient.id }); setRotate(false) })}><RefreshCw size={16} />{ar ? 'تغيير الرابط' : 'Replace link'}</button>
     </Modal>,document.body)}
-    {createPortal(<Modal open={redeem} onClose={() => !busy && setRedeem(false)} title={ar ? 'استخدام المكافأة' : 'Redeem reward'} size="sm">
+    {createPortal(<Modal helpId="45-loyalty-reward" open={redeem} onClose={() => !busy && setRedeem(false)} title={ar ? 'استخدام المكافأة' : 'Redeem reward'} size="sm">
       <div className="space-y-4">
         <p className="font-bold text-brand-700">{card?.reward}</p>
         <p className="text-sm text-ink-500">{ar ? 'اختر الزيارة المكتملة التي قدّمت فيها المكافأة، بعد زيارات الاستحقاق. لا تحصل زيارة الهدية على ختم جديد. لا يغيّر هذا الإجراء الفاتورة؛ سجّل الخصم في الحساب عند الحاجة.' : 'Choose the completed reward visit after the qualifying visits. A reward visit earns no stamp. This does not alter billing; record any discount separately.'}</p>

@@ -90,7 +90,7 @@ function LabContent() {
 
   return (
     <div className="space-y-5">
-      <PageHero
+      <PageHero helpId="23-lab-tracking"
         icon={<FlaskConical size={22} />}
         title={lang === 'ar' ? 'إدارة المختبر' : 'Lab Management'}
         subtitle={staff ? (lang === 'ar' ? 'طلبات المختبر لمرضى العيادة المتاحين لك' : 'Lab orders for patients you can manage') : lang === 'ar' ? 'تتبّع طلبات المختبر والمدفوعات' : 'Track lab orders and payments'}
@@ -435,7 +435,7 @@ function LabOrderModal({ order, currency, lang, clinic, labs, onManageLabs, onSa
   }) }
 
   return (
-    <Modal open onClose={() => { if (!saving) onClose() }} size="xl"
+    <Modal helpId="22-lab-order" open onClose={() => { if (!saving) onClose() }} size="xl"
       title={order ? (lang === 'ar' ? 'تعديل طلب مختبر' : 'Edit Lab Order') : (lang === 'ar' ? 'طلب مختبر جديد' : 'New Lab Order')}
       icon={<FlaskConical size={18} className="text-violet-500" />}
       footer={<>
@@ -610,7 +610,7 @@ function LabsDirectoryModal({ labs, lang, onSave, onClose }) {
   }) }
 
   return (
-    <Modal open onClose={() => { if (!saving) onClose() }} size="lg"
+    <Modal helpId="36-lab-directory" open onClose={() => { if (!saving) onClose() }} size="lg"
       title={lang === 'ar' ? 'دليل المختبرات' : 'Labs Directory'}
       icon={<BookUser size={18} className="text-violet-500" />}
       footer={<>

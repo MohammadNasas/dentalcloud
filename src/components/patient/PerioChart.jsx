@@ -1,3 +1,4 @@
+import { HelpButton } from '../TutorialHelp'
 import { useMemo, useState } from 'react'
 import { Droplet, Activity, RotateCcw } from 'lucide-react'
 import { useI18n } from '../../i18n/I18nContext'
@@ -77,7 +78,8 @@ export default function PerioChart({ patient }) {
         </div>
       </div>
 
-      <div className="flex justify-center">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <HelpButton id={mode === "plaque" ? "09-plaque" : "10-perio"} />
         <Segmented value={mode} onChange={setMode}
           options={[
             { value: 'plaque', label: t('perio.plaqueIndex'), icon: <Droplet size={14} /> },

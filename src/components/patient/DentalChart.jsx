@@ -1,3 +1,4 @@
+import { HelpButton } from '../TutorialHelp'
 import TreatmentStatusSelect from './TreatmentStatusSelect'
 import { useFormDraft } from '../../lib/useFormDraft'
 import AdministrationDiscount from './AdministrationDiscount'
@@ -105,6 +106,7 @@ export default function DentalChart({ patient }) {
     <div className="space-y-4">
       <div className="card p-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <HelpButton id={viewMode === "plan" ? "07-treatment-plan" : viewMode === "done" ? "08-treatments" : "06-chart"} />
           <Segmented
             value={dentition}
             onChange={(v) => { setDentition(v); setSelected(null); setSelectedTeeth([]); setBatchOpen(false) }}

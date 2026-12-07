@@ -81,7 +81,7 @@ export default function AppointmentModal({ open, onClose, appointment, defaultDa
   }) }
 
   return (
-    <Modal open={open} onClose={() => { if (!saving) onClose() }} size="md"
+    <Modal helpId={appointment ? "16-visit-status" : "15-appointments"} open={open} onClose={() => { if (!saving) onClose() }} size="md"
       title={appointment ? t('appt.edit') : t('appt.new')}
       icon={<CalendarPlus size={18} className="text-brand-500" />}
       footer={

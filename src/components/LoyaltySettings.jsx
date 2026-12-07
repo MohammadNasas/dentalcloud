@@ -1,3 +1,4 @@
+import { HelpButton } from './TutorialHelp'
 import { useEffect, useState } from 'react'
 import { Gift, Save, Check } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
@@ -46,7 +47,7 @@ export default function LoyaltySettings() {
   }
   return <div className="space-y-6">
     <div className="card p-5 sm:p-6">
-      <h3 className="flex items-center gap-2 text-lg font-bold text-ink-800"><Gift size={21} className="text-brand-600" />{ar ? 'زيارات تستحق التقدير' : 'Visits worth rewarding'}</h3>
+      <h3 className="flex items-center gap-2 text-lg font-bold text-ink-800"><Gift size={21} className="text-brand-600" />{ar ? 'زيارات تستحق التقدير' : 'Visits worth rewarding'} <HelpButton id="39-loyalty-settings" /></h3>
       <p className="mt-2 text-sm leading-7 text-ink-500">{ar ? 'حدد عرض عيادتك. يحصل كل مريض على بطاقة خاصة، وتتحدث الأختام مع الزيارات المكتملة.' : 'Set your clinic reward. Each patient gets a private card that updates as visits are completed.'}</p>
       {!owner && <p className="mt-3 text-sm text-amber-700">{ar ? 'تعديل العرض متاح لصاحب العيادة.' : 'Only the clinic owner can change the program.'}</p>}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -62,7 +63,7 @@ export default function LoyaltySettings() {
       </div>
       {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       <fieldset disabled={busy || readOnly || !owner || !hasProgram} className="mt-6 space-y-3 border-t border-ink-100 pt-5">
-        <legend className="pt-4 font-bold text-ink-700">{ar?'تذكيرات المريض':'Patient reminders'}</legend>
+        <legend className="pt-4 font-bold text-ink-700">{ar?'تذكيرات المريض':'Patient reminders'} <HelpButton id="41-whatsapp-settings" /></legend>
         <p className="text-xs leading-6 text-ink-500">{ar?'تصل فقط للمريض الذي وافق على الإشعارات من بطاقته. يمكنك إيقاف كل نوع لعيادتك. احفظ عرض الولاء أولًا لتعديلها.':'Only patients who opt in on their card receive notifications. You can pause each type for your clinic. Save your loyalty program first.'}</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pushAppointment} onChange={e=>setReminders(pushReview,e.target.checked)}/>{ar?'تذكير بالموعد قبل يوم':'Appointment reminder one day before'}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pushReview} onChange={e=>setReminders(e.target.checked,pushAppointment)}/>{ar?'تذكير بحجز مراجعة كل 30 يوم':'Check-up booking reminder every 30 days'}</label>

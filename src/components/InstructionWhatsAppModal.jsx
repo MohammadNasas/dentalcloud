@@ -1,3 +1,4 @@
+import { HelpButton } from './TutorialHelp'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -69,6 +70,7 @@ export default function InstructionWhatsAppModal({ sheet, patients = [], clinic,
             <h2 id={id + '-title'} className="text-base font-extrabold text-ink-900">{ar ? 'إرسال عبر واتساب' : 'Share via WhatsApp'}</h2>
             <p id={id + '-description'} className="mt-1 text-xs leading-5 text-ink-400">{ar ? 'اختر المريض الذي تريد مشاركة التعليمة معه' : 'Choose the patient to share this instruction with'}</p>
           </div>
+          <HelpButton id="21-instructions-whatsapp" />
           <button onClick={onClose} aria-label={ar ? 'إغلاق' : 'Close'} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-50"><X size={18} /></button>
         </header>
         <div className="min-h-0 space-y-3 overflow-y-auto px-5 pb-4">

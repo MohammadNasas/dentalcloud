@@ -1,3 +1,4 @@
+import { HelpButton } from './TutorialHelp'
 import { useState } from 'react'
 import { Calculator, ChevronDown, Save, Check } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
@@ -69,6 +70,7 @@ function Planner({ month, currency, expenses }) {
       <ChevronDown size={18} className={`shrink-0 text-brand-600 transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
     {open && <div id="pricing-planner" className="space-y-4 border-t border-ink-100 p-4">
+      <div className="flex justify-end"><HelpButton id="32-pricing-planner" /></div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">
         <span>{text('مصاريف التشغيل المحتسبة', 'Included overhead')} · {month}</span><strong>{money(overhead)}</strong>
       </div>

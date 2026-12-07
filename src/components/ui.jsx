@@ -1,10 +1,11 @@
+import { HelpButton } from './TutorialHelp'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Lock, Search } from 'lucide-react'
 import { cx, initials, colorFromString, colorFromStringDark } from '../lib/utils'
 import { useEffect } from 'react'
 import { CountUp } from './anim'
 
-export function Modal({ open, onClose, title, children, footer, size = 'md', icon }) {
+export function Modal({ open, onClose, title, children, footer, size = 'md', icon, helpId }) {
   useEffect(() => {
     if (!open) return
     const onKey = (e) => e.key === 'Escape' && onClose?.()
@@ -39,6 +40,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', ico
                   {icon}
                   {title}
                 </h3>
+                {helpId && <HelpButton id={helpId} className="ms-auto me-2" />}
                 <button onClick={onClose} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-600">
                   <X size={18} />
                 </button>

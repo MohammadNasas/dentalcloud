@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter, HashRouter } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import App from './App.jsx'
+import { TutorialProvider } from './components/TutorialHelp'
 import { I18nProvider } from './i18n/I18nContext.jsx'
 import { StoreProvider, useStore } from './context/StoreContext.jsx'
 import ProfileWelcome from './components/ProfileWelcome'
@@ -26,7 +27,7 @@ function Root() {
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'never'}>
       <PageMetadata />
-      <div inert={profileWelcome ? '' : undefined} aria-hidden={profileWelcome ? true : undefined}><App /></div>
+      <div inert={profileWelcome ? '' : undefined} aria-hidden={profileWelcome ? true : undefined}><TutorialProvider><App /></TutorialProvider></div>
       <ProfileWelcome profile={profileWelcome} onClose={dismissProfileWelcome} />
     </MotionConfig>
   )

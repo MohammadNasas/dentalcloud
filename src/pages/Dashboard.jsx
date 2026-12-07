@@ -1,3 +1,4 @@
+import { HelpButton } from '../components/TutorialHelp'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -182,7 +183,7 @@ export default function Dashboard() {
         {can('reminders') ? (
           <div className="card">
             <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
-              <h3 className="flex items-center gap-2 font-bold text-ink-800"><Phone size={17} className="text-amber-500" /> {t('dashboard.tomorrowReminders')}</h3>
+              <h3 className="flex items-center gap-2 font-bold text-ink-800"><Phone size={17} className="text-amber-500" /> {t('dashboard.tomorrowReminders')} <HelpButton id="35-reminders" /></h3>
               <Badge color="amber">{tomorrowAppts.length}</Badge>
             </div>
             <div className="divide-y divide-ink-50">

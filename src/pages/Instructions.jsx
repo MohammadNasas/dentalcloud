@@ -40,7 +40,7 @@ export default function Instructions() {
 
   return (
     <div className="space-y-5">
-      <PageHero
+      <PageHero helpId="19-instructions"
         icon={<FileText size={22} />}
         title={t('nav.instructions')}
         subtitle={lang === 'ar' ? 'أوراق جاهزة قابلة للتعديل والطباعة، مع إضافة أوراقك الخاصة.' : 'Ready, editable & printable sheets — plus add your own.'}
@@ -149,7 +149,7 @@ function SheetEditor({ editing, clinic, updateClinic, onClose }) {
     }) }
 
     return (
-      <Modal open onClose={() => { if (!saving) onClose() }} size="lg" title={t('settings.editInstructions')} icon={<FileText size={18} className="text-brand-500" />}
+      <Modal helpId={isCustom ? "20-custom-instructions" : "19-instructions"} open onClose={() => { if (!saving) onClose() }} size="lg" title={t('settings.editInstructions')} icon={<FileText size={18} className="text-brand-500" />}
         footer={<><button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button><button onClick={save} disabled={saving} className="btn-primary"><Save size={16} /> {t('common.save')}</button></>}>
         <Field label={lang === 'ar' ? 'اسم الورقة / العنوان' : 'Sheet name / title'}>
           <input className="input font-bold" value={title} autoFocus onChange={(e) => setTitle(e.target.value)} placeholder={lang === 'ar' ? 'مثال: تعليمات بعد التبييض' : 'e.g. After whitening'} />

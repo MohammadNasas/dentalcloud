@@ -46,7 +46,7 @@ function PaymentsInner() {
 
   return (
     <div className="space-y-6">
-      <PageHero icon={<Wallet size={22} />} title={t('nav.payments')} subtitle={lang === 'ar' ? 'نظرة مالية على العيادة' : 'Clinic financial overview'}>
+      <PageHero helpId="42-payment-overview" icon={<Wallet size={22} />} title={t('nav.payments')} subtitle={lang === 'ar' ? 'نظرة مالية على العيادة' : 'Clinic financial overview'}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
             { label: t('pay.totalBilled'), value: money(totalBilled, currency), icon: Receipt },

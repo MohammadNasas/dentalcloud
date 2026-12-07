@@ -117,7 +117,7 @@ export default function PatientImportModal({ open, onClose, lang = 'ar', patient
     finally { setBusy(false); savingRef.current = false }
   }
   const close = () => { if (!busy) onClose() }
-  return <Modal open={open} onClose={close} size="xl" title={L('نقل ملفات المرضى', 'Import patient records')} icon={<FileSearch size={20} />}>
+  return <Modal helpId="27-import" open={open} onClose={close} size="xl" title={L('نقل ملفات المرضى', 'Import patient records')} icon={<FileSearch size={20} />}>
     <div dir={ar ? 'rtl' : 'ltr'} className="space-y-4">
       {step !== 'done' && <p className="text-sm text-ink-500">{step === 'file' ? L('اختر الملف، راجع المرضى، واحفظهم.', 'Choose a file, review your patients, then save.') : L('تأكد من الاسم والرقم والرصيد، ثم اضغط «اعتماد والتالي».', 'Check the name, phone and balance, then approve and continue.')}</p>}
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{message(error)}</p>}

@@ -1,3 +1,4 @@
+import { HelpButton } from '../components/TutorialHelp'
 import { useMemo, useState } from 'react'
 import { Building2, UserRound, Users, Zap, Droplets, Wifi, Package, Wrench, Receipt, Wallet, ArrowDownLeft, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, Save } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
@@ -37,7 +38,7 @@ function Finances() {
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-extrabold text-ink-800">{ar ? 'تحصيل العيادة' : 'Clinic finances'}</h1>
+      <div><h1 className="text-xl font-extrabold text-ink-800">{ar ? 'تحصيل العيادة' : 'Clinic finances'} <HelpButton id="25-finances" /></h1>
         <p className="mt-1 text-xs text-ink-500">{ar ? 'تحصيلك، تكاليف التشغيل، والصافي في مكان واحد.' : 'Collections, operating expenses, and your remaining balance.'}</p></div>
       <label className="flex items-center gap-2 text-xs text-ink-500">{ar ? 'الشهر' : 'Month'}
         <input type="month" aria-label={ar ? 'الشهر' : 'Month'} className="input !w-auto !py-2" value={month}
@@ -135,7 +136,7 @@ function ExpenseEditor({ expense, currency, saveExpense, onSaved, onClose }) {
       else setError(ar ? 'لم يتم تأكيد الحفظ. بياناتك ما زالت هنا؛ تحقق من الاتصال وأعد المحاولة.' : 'Save was not confirmed. Your draft is still here; check your connection and retry.')
     })
   }
-  return <Modal open size="sm" onClose={() => { if (!saving) onClose() }} title={expense.id ? (ar ? 'تعديل المصروف' : 'Edit expense') : (ar ? 'إضافة مصروف' : 'Add expense')}
+  return <Modal helpId="26-expenses" open size="sm" onClose={() => { if (!saving) onClose() }} title={expense.id ? (ar ? 'تعديل المصروف' : 'Edit expense') : (ar ? 'إضافة مصروف' : 'Add expense')}
     icon={<Receipt size={18} className="text-brand-600" />}>
     <form onSubmit={save} className="space-y-4">
       <Field label={ar ? 'نوع المصروف' : 'Expense type'}>

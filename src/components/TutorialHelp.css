@@ -1,0 +1,14 @@
+.tutorial-help{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;min-height:36px;padding:5px 9px;border:1px solid transparent;border-radius:8px;background:transparent;color:#607a77;font-size:12px;font-weight:400;line-height:1.5;vertical-align:middle;white-space:nowrap;cursor:pointer;transition:background-color .15s,color .15s}
+.tutorial-help:hover{color:#087f73;background:#e9f4f0;border-color:#d5e7e0}
+.tutorial-help:focus-visible,.tutorial-dialog button:focus-visible{outline:2px solid #0d9488;outline-offset:3px}
+.tutorial-help--light{color:#e1efeb}.tutorial-help--light:hover{color:white;background:#ffffff15;border-color:#ffffff35}.tutorial-help--light:focus-visible{outline-color:white}
+.tutorial-dialog{position:fixed;inset:0;width:min(1120px,calc(100vw - 40px));max-width:none;max-height:calc(100dvh - 40px);margin:auto;padding:0;overflow:auto;border:1px solid #d8e4e1;border-radius:18px;background:#f4f7f7;color:#173b3b;box-shadow:0 24px 90px #102e2b35}
+.tutorial-dialog::backdrop{background:#102e2b80;backdrop-filter:blur(3px)}
+.tutorial-dialog__header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px;background:#fbfdfc;border-bottom:1px solid #e0e9e5}
+.tutorial-dialog__header h2{margin:0;font-size:19px;font-weight:700;line-height:1.7}.tutorial-dialog__header p{margin:3px 0 0;color:#607a77;font-size:12px}
+.tutorial-dialog__close{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border:0;border-radius:9px;background:transparent;color:#607a77;cursor:pointer}.tutorial-dialog__close:hover{background:#e9f4f0;color:#087f73}
+.tutorial-dialog video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 220px);object-fit:contain;background:#edf3f1}
+.tutorial-dialog__footer{padding:13px 24px;font-size:12px;color:#607a77;border-top:1px solid #e0e9e5}.tutorial-dialog__footer p{margin:0;line-height:1.8}.tutorial-dialog__error{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.tutorial-dialog__error button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 10px;border:1px solid #c9ddd5;border-radius:8px;background:white;color:#087f73;cursor:pointer}
+@media(pointer:coarse){.tutorial-help{min-height:44px;min-width:56px}.tutorial-dialog__close{width:44px;height:44px}}
+@media(max-width:600px){.tutorial-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:13px}.tutorial-dialog__header{padding:14px}.tutorial-dialog__header h2{font-size:16px}.tutorial-dialog__footer{padding:12px 14px}.tutorial-dialog video{max-height:calc(100dvh - 210px)}}
+@media(prefers-reduced-motion:reduce){.tutorial-help{transition:none}}

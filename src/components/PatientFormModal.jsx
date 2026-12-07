@@ -56,7 +56,7 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
   }) }
 
   return (
-    <Modal
+    <Modal helpId={patient ? "03-edit-patient" : "01-add-patient"}
       open={open}
       onClose={() => { if (!saving) onClose() }}
       size="lg"
