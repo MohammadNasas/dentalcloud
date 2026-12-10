@@ -1,0 +1,20 @@
+Simplified tutorial player — 2026-12-10
+
+The shared player for all 45 guides now exposes only play/pause and fullscreen.
+Native controls and their download/speed/Picture-in-Picture menu are removed.
+Videos remain opt-in to play. Closing pauses/releases the video; reopening starts paused.
+Native fullscreen is requested on the wrapper to retain the same two buttons.
+Browsers that reject native fullscreen use an expanded dialog; Escape reduces it before closing the guide.
+
+Local verification
+- Real tutorial 08 played successfully; pause confirmed through the media element.
+- Dialog contained exactly two player buttons and no native controls/autoplay attributes.
+- Picture-in-Picture and remote-playback opt-out attributes were present.
+- This in-app browser rejects native fullscreen; expanded view and Escape were verified.
+- Closed/reopened the guide and verified it starts paused.
+- Reviewed the rendered player visually.
+- Complete test suite: 234 tests, 233 passed, zero failures, one existing optional real-DICOM test skipped.
+- Production build and git diff --check passed.
+
+The changes ship together with treatment note visibility/editing commit b344520.
+No patient data or database schema changes are required.

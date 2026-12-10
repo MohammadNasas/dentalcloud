@@ -7,8 +7,21 @@
 .tutorial-dialog__header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px;background:#fbfdfc;border-bottom:1px solid #e0e9e5}
 .tutorial-dialog__header h2{margin:0;font-size:19px;font-weight:700;line-height:1.7}.tutorial-dialog__header p{margin:3px 0 0;color:#607a77;font-size:12px}
 .tutorial-dialog__close{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border:0;border-radius:9px;background:transparent;color:#607a77;cursor:pointer}.tutorial-dialog__close:hover{background:#e9f4f0;color:#087f73}
-.tutorial-dialog video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 220px);object-fit:contain;background:#edf3f1}
+.tutorial-dialog video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 270px);object-fit:contain;background:#edf3f1;cursor:pointer}
+.tutorial-player__controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 16px;background:#fbfdfc;border-top:1px solid #e0e9e5}
+.tutorial-player__controls button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:#426762;font:inherit;font-size:12px;cursor:pointer}
+.tutorial-player__controls button:hover{background:#e9f4f0;color:#087f73}
+.tutorial-player:is(:fullscreen,:-webkit-full-screen){display:flex;flex-direction:column;justify-content:center;width:100%;height:100%;background:#101b1a}
+.tutorial-player:is(:fullscreen,:-webkit-full-screen) video{flex:1;min-height:0;max-height:none;aspect-ratio:auto;object-fit:contain;background:#101b1a}
+.tutorial-player:is(:fullscreen,:-webkit-full-screen) .tutorial-player__controls{flex-shrink:0;background:#101b1a;border-color:#ffffff20}
+.tutorial-player:is(:fullscreen,:-webkit-full-screen) button{color:#f4f7f7}
+.tutorial-player:is(:fullscreen,:-webkit-full-screen) button:hover{background:#ffffff15}
+.tutorial-dialog--expanded{width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+.tutorial-dialog--expanded .tutorial-dialog__content{display:flex;flex-direction:column;height:100%}
+.tutorial-dialog--expanded .tutorial-dialog__header,.tutorial-dialog--expanded .tutorial-dialog__footer{flex-shrink:0}
+.tutorial-dialog--expanded .tutorial-player{display:flex;flex:1;flex-direction:column;min-height:0}
+.tutorial-dialog--expanded video{flex:1;min-height:0;max-height:none;aspect-ratio:auto}
 .tutorial-dialog__footer{padding:13px 24px;font-size:12px;color:#607a77;border-top:1px solid #e0e9e5}.tutorial-dialog__footer p{margin:0;line-height:1.8}.tutorial-dialog__error{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.tutorial-dialog__error button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 10px;border:1px solid #c9ddd5;border-radius:8px;background:white;color:#087f73;cursor:pointer}
 @media(pointer:coarse){.tutorial-help{min-height:44px;min-width:56px}.tutorial-dialog__close{width:44px;height:44px}}
-@media(max-width:600px){.tutorial-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:13px}.tutorial-dialog__header{padding:14px}.tutorial-dialog__header h2{font-size:16px}.tutorial-dialog__footer{padding:12px 14px}.tutorial-dialog video{max-height:calc(100dvh - 210px)}}
+@media(max-width:600px){.tutorial-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:13px}.tutorial-dialog__header{padding:14px}.tutorial-dialog__header h2{font-size:16px}.tutorial-dialog__footer{padding:12px 14px}.tutorial-dialog video{max-height:calc(100dvh - 260px)}.tutorial-player__controls{padding-inline:8px}.tutorial-dialog--expanded{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}.tutorial-dialog--expanded video,.tutorial-player:is(:fullscreen,:-webkit-full-screen) video{max-height:none}}
 @media(prefers-reduced-motion:reduce){.tutorial-help{transition:none}}
