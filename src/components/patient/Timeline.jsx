@@ -59,7 +59,7 @@ export default function Timeline({ patient }) {
                   <span className="ms-auto text-xs text-ink-400">{e.time ? `${fmtDate(e.date, lang)} · ${fmtTime(e.date, lang)}` : fmtDate(e.date, lang)}</span>
                 </div>
                 {e.sub && <p className="mt-0.5 text-sm text-ink-500">{e.sub}</p>}
-                {e.notes && <p className="mt-0.5 text-sm text-ink-400">{e.notes}</p>}
+                {e.notes && <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink-500 [overflow-wrap:anywhere]">{e.notes}</p>}
                 {doc && <p className="mt-0.5 text-xs font-semibold" style={{ color: doc.color }}>{t(e.status === 'previous' ? 'chart.recordedBy' : 'chart.performedBy')} {lang === 'ar' ? doc.nameAr : doc.name}</p>}
               </div>
             )

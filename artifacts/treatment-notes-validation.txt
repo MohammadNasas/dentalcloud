@@ -1,0 +1,35 @@
+Treatment note visibility and editing — validation, 2026-12-10
+
+Based on production source commit 20e8df7; isolated from the unpublished import work.
+No production records, accounts, credentials, schema or deployments were changed.
+
+Changes
+- Existing notes appear directly below the treatment name, with an inline edit control.
+- Treatments without notes offer an add-note control, including whole-mouth procedures.
+- The table editor patches only notes on the selected record and waits for an exact server confirmation.
+- Failed saves keep the editor/text available and display an explicit error; saves cannot be double-submitted.
+- Treatment edit permission, patient read-only scope and expired/read-only subscription scope are respected.
+- Note inputs and displays preserve multiple lines in the treatment list, tooth history and timeline.
+- The existing tooth-history editor now also waits for confirmed save and keeps edits after a failure.
+
+Automated checks
+- node --test: 234 tests, 233 passed, 0 failed, 1 existing optional real-DICOM test skipped.
+- Added 5 PostgreSQL integration scenarios plus their parent test: owner serialization/reload, staff edits without finance access, whole-mouth add/clear, failed write/retry, and revoked/foreign-clinic access.
+- Confirmed that note edits preserve treatment ID, date, tooth, doctor, price, status and surfaces, and another visit's note.
+- node node_modules/vite/bin/vite.js build: passed. Existing Browserslist-age and large-chunk warnings remain.
+- git diff --check: passed.
+
+Browser checks using the real app, StoreContext/write queue and a disposable local PostgreSQL-backed API
+- Opened existing multiline notes in the treatments table.
+- Edited a note, reloaded the page, reopened Treatments and observed the exact saved text.
+- Confirmed a different visit with the same treatment/tooth kept its own note.
+- Cancelled an unsaved edit and verified the prior saved note remained.
+- Injected a save failure: explicit inline/global error appeared and the text stayed in the editor.
+- Retried successfully and confirmed the new note appeared under a whole-mouth treatment.
+- Verified the same notes in Timeline and tooth history.
+- Reopened a note in the tooth-history editor, tested failure and successful retry, and observed the update in Treatments.
+- Added a new treatment with a multiline note, reloaded, and confirmed both new and existing notes remained distinct.
+
+Limits
+The database tests use the repository's SQL/RLS/RPCs with local auth/storage fixtures, not hosted Supabase.
+No production deployment was performed. The temporary browser preview and in-memory database were stopped after testing.

@@ -1,4 +1,5 @@
 import TreatmentStatusSelect from './TreatmentStatusSelect'
+import TreatmentNote from './TreatmentNote'
 import { useFormDraft } from '../../lib/useFormDraft'
 import AdministrationDiscount from './AdministrationDiscount'
 import DraftNotice from '../DraftNotice'
@@ -69,6 +70,7 @@ export default function TreatmentsPanel({ patient }) {
                           {recordName(r, lang)}
                           {r.kind === 'condition' && <Badge color="rose">{t('chart.condition')}</Badge>}
                         </span>
+                        <TreatmentNote key={`${clinic?.id}:${currentUser?.id}:${r.id}`} record={r} />
                       </td>
                       <td className="px-4 py-2.5">
                         <TreatmentStatusSelect value={r.status} disabled={patientReadOnly || readOnly || !allowed('treatments.edit')} allowPrevious={r.kind === 'treatment'}
@@ -214,7 +216,7 @@ function AddProcedureModal({ patient, onClose }) {
 
         {status === 'previous' && <p className="text-xs leading-5 text-blue-700">{t('chart.previousHint')}</p>}
         <Field label={t('common.notes')}>
-          <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea rows={3} aria-label={t('common.notes')} className="input resize-y" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </fieldset>
     </Modal>

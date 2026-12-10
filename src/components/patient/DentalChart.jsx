@@ -516,7 +516,7 @@ function ToothModal({ patient, toothId, toothIds, dentition, viewMode, onClose, 
 
           {status === 'previous' && <p className="text-xs leading-5 text-blue-700">{t('chart.previousHint')}</p>}
         <Field label={t('common.notes')}>
-            <input className="input !py-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea rows={3} aria-label={t('common.notes')} className="input !py-1.5 resize-y" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
 
           </fieldset>
@@ -544,26 +544,38 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
   const [price, setPrice] = useState(String(r.price || ''))
   const [date, setDate] = useState((r.date || '').slice(0, 10))
   const [notes, setNotes] = useState(r.notes || '')
+  const { saving, runSave } = useSaveAction()
+  const [saveFailed, setSaveFailed] = useState(false)
+  const editable = !patientReadOnly && !readOnly && allowed('treatments.edit')
   const isTreatment = r.kind === 'treatment'
 
   function start() {
     setStatus(r.status); setDoctorId(r.doctorId); setPrice(String(r.price || ''))
-    setDate((r.date || '').slice(0, 10)); setNotes(r.notes || ''); setEditing(true)
+    setDate((r.date || '').slice(0, 10)); setNotes(r.notes || ''); setSaveFailed(false); setEditing(true)
   }
   function save() {
-    onUpdate(r.id, {
-      status,
-      doctorId,
-      price: isTreatment && status !== 'previous' ? Number(price) || 0 : 0,
-      date: date ? new Date(date).toISOString() : r.date,
-      notes,
+    if (!editable) return
+    return runSave(async () => {
+      setSaveFailed(false)
+      try {
+        const saved = await onUpdate(r.id, {
+          status,
+          doctorId,
+          price: isTreatment && status !== 'previous' ? Number(price) || 0 : 0,
+          date: date ? new Date(date).toISOString() : r.date,
+          notes,
+        })
+        if (saved?.id === r.id && (saved.notes || '') === notes) setEditing(false)
+        else setSaveFailed(true)
+      } catch {
+        setSaveFailed(true)
+      }
     })
-    setEditing(false)
   }
 
-  if (editing) {
+  if (editing && editable) {
     return (
-      <div className="space-y-2 rounded-xl border border-brand-300 bg-brand-50/40 p-2.5">
+      <fieldset disabled={saving} className="space-y-2 rounded-xl border border-brand-300 bg-brand-50/40 p-2.5">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 shrink-0 rounded" style={{ background: recordColor(r) }} />
           <span className="flex-1 text-sm font-bold text-ink-800">{recordName(r, lang)}</span>
@@ -591,14 +603,15 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
           )}
         </div>
         {status === 'previous' && <p className="text-xs leading-5 text-blue-700">{t('chart.previousHint')}</p>}
-          <Field label={t('common.notes')}>
-          <input className="input !py-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Field label={t('common.notes')}>
+          <textarea rows={3} aria-label={t('common.notes')} className="input !py-1.5 resize-y" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
+        {saveFailed && <p role="alert" className="text-xs leading-5 text-rose-600">{lang === 'ar' ? 'لم يتم تأكيد الحفظ. تعديلاتك ما زالت هنا؛ أعد المحاولة.' : 'Save was not confirmed. Your changes are still here; please retry.'}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={() => setEditing(false)} className="btn-ghost !px-3 !py-1.5 text-xs">{t('common.cancel')}</button>
-          <button onClick={save} className="btn-primary !px-3 !py-1.5 text-xs"><Save size={13} /> {t('common.save')}</button>
+          <button onClick={save} className="btn-primary !px-3 !py-1.5 text-xs"><Save size={13} /> {saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
         </div>
-      </div>
+      </fieldset>
     )
   }
 
@@ -619,7 +632,7 @@ function EditableRecord({ record: r, lang, t, currency, doctors, getDoctor, can,
         {doc && <span className="flex items-center gap-1">• {(lang === 'ar' ? doc.nameAr : doc.name)}</span>}
         {r.status !== 'previous' && r.price > 0 && <span className="font-semibold text-ink-500">{money(r.price, currency)}</span>}
       </div>
-      {r.notes && <p className="mt-1 text-xs text-ink-500">{r.notes}</p>}
+      {r.notes && <p className="mt-1 whitespace-pre-wrap break-words text-xs text-ink-500 [overflow-wrap:anywhere]">{r.notes}</p>}
       {r.kind === 'treatment' && can('instructions') && (
         <button onClick={() => onInstructions(r.itemKey)} className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:underline">
           <Printer size={12} /> {t('instructions.title')}
