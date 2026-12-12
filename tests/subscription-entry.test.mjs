@@ -1,8 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { requiresInitialSubscription, paidEntitlementPatch } from '../src/lib/entitlement.js'
+import { trialEnd } from '../src/lib/subscriptionPlans.js'
 
 const now = Date.parse('2026-10-03T12:00:00Z')
+
+test('a designated manual month goes directly to payment at expiry, until the first payment', () => {
+  const start = '2026-12-20T17:41:02.937+00:00'
+  const clinic = {
+    tier: 'pro', paid: false, manualTrialPaywall: true,
+    trialUsedAt: start, trialStartedAt: start, trialEndsAt: trialEnd(start, 'pro'),
+  }
+  const end = Date.parse('2027-01-20T17:41:02.937Z')
+  assert.equal(requiresInitialSubscription(clinic, end - 1), false)
+  assert.equal(requiresInitialSubscription(clinic, end), true)
+  assert.equal(requiresInitialSubscription({ ...clinic, manualTrialPaywall: false }, end), false)
+  const pending = { ...clinic, subscriptionProvider: 'paypal', subscriptionStatus: 'ACTIVE', paypalSubscriptionId: 'I-PENDING' }
+  assert.equal(requiresInitialSubscription(pending, end + 1), true)
+  const payment = { id: 'SALE', amount: 7, currency: 'USD', time: new Date(end + 1000).toISOString(), planId: 'pro_monthly' }
+  const paid = { ...pending, ...paidEntitlementPatch(pending, payment, end + 1000) }
+  assert.equal(requiresInitialSubscription(paid, end + 1000), false)
+  assert.equal(requiresInitialSubscription(paid, Date.parse(paid.paidThrough)), false)
+})
 
 test('new Pro accounts must activate even after an abandoned or unverified checkout', () => {
   for (const extra of [{}, { paypalSubscriptionId: 'I-PENDING', subscriptionStatus: 'APPROVAL_PENDING' },

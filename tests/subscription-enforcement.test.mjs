@@ -44,6 +44,18 @@ test('subscription enforcement against real PostgreSQL RLS and triggers', async 
     await denied(db.query('delete from public.patients where id=$1',[ids.patientB]))
     await db.query("update public.clinics set data=data || '{\"name\":\"Renewal settings\"}' where id=$1",[ids.clinicB])
   })
+  await t.test('manual trial expiry blocks record writes and cannot be reset by editing clinic settings', async () => {
+    const trial = { tier: 'pro', paid: false, manualTrialPaywall: true, trialUsedAt: '2020-01-01', trialEndsAt: '2020-02-01' }
+    await state(trial)
+    const result = await db.query('update public.clinics set data=$1 where id=$2 returning data',
+      [JSON.stringify({ name: 'New name', paid: true, trialEndsAt: '2099-01-01', manualTrialPaywall: false }), ids.clinicB])
+    assert.equal(result.rows[0].data.manualTrialPaywall, true)
+    assert.equal(result.rows[0].data.trialEndsAt, trial.trialEndsAt)
+    assert.equal(await level(), -1)
+    await denied(insert('patients'))
+    await denied(db.query('update public.patients set data=$1 where id=$2', ['{}', ids.patientB]))
+    await denied(db.query('delete from public.patients where id=$1', [ids.patientB]))
+  })
   await t.test('trial, paid proof, manual extension and permanent grants remain usable', async () => {
     const future = new Date(Date.now()+86400000).toISOString()
     const paid = {tier:'pro',paid:true,subscriptionProvider:'paypal',subscriptionPaymentVerified:true,subscriptionVerifiedAmount:50,subscriptionVerifiedCurrency:'USD',subscriptionLastPaidAt:new Date().toISOString(),paidThrough:future}

@@ -1,4 +1,4 @@
-import { hasVerifiedPaidAccess } from '../lib/entitlement.js'
+import { hasVerifiedPaidAccess, manualTrialNeedsPayment } from '../lib/entitlement.js'
 import { normalizeTreatmentRecord } from '../lib/treatmentStatus.js'
 import { clearDraftScope, draftScope } from '../lib/draftStorage.js'
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react'
@@ -91,6 +91,11 @@ export function StoreProvider({ children }) {
       if (me && me.clinic) {
         if (version !== sessionLoadVersion.current) return false
         if (typeof onProfileReady === 'function') onProfileReady(me.user)
+        if (backend.mode === 'cloud' && manualTrialNeedsPayment(me.clinic)) {
+          // Only the owner and billing context are needed to renew.
+          setState({ ...EMPTY, clinic: me.clinic, currentUser: me.user })
+          return true
+        }
         const data = await backend.bootstrap(me.clinic.id, me)
         if (version !== sessionLoadVersion.current) return false
         let clinic = data.clinic || me.clinic
@@ -205,6 +210,7 @@ export function StoreProvider({ children }) {
   const canViewPatientFinance = useCallback((patient) => patientFinanceAllowed(currentUser, typeof patient === 'string' ? state.patients.find(p => p.id === patient) : patient), [currentUser, state.patients])
   const refreshAppointments = useCallback(async () => {
     if (backend.mode !== 'cloud' || isDemo || !stateRef.current.currentUser || queueRef.current.hasUnsaved()) return
+    if (manualTrialNeedsPayment(stateRef.current.clinic)) return
     const uid = stateRef.current.currentUser.id
     const appointments = await backend.sharedAppointments()
     if (stateRef.current.currentUser?.id === uid && !queueRef.current.hasUnsaved() && !undoRef.current.hasPending()) {

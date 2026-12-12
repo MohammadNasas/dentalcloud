@@ -1,4 +1,5 @@
 import { trialLabel, preferredPlan } from '../lib/subscriptionPlans.js'
+import { manualTrialNeedsPayment } from '../lib/entitlement.js'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Stethoscope, Check, ArrowRight, LogOut, GraduationCap, Crown, Lock, Landmark, Wallet } from 'lucide-react'
@@ -22,10 +23,13 @@ const ICONS = { student: GraduationCap, pro: Crown, pro_monthly: Crown }
 export default function Paywall() {
   const { t, lang, L, isRTL, toggleLang } = useI18n()
   const { clinic, currentUser, logout, setTier } = useStore()
+  const trialExpired = manualTrialNeedsPayment(clinic)
+  const plans = Object.values(TIERS).filter(plan => !trialExpired || plan.price > 0)
+  const usedTrial = Boolean(trialExpired || clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId)
   const [selected, setSelected] = useState(preferredPlan(clinic, currentUser))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [paidOnly, setPaidOnly] = useState(Boolean(clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId))
+  const [paidOnly, setPaidOnly] = useState(usedTrial)
   const [payMethod, setPayMethod] = useState('paypal')
   const { saving, runSave } = useSaveAction()
   async function pay() {
@@ -71,16 +75,17 @@ export default function Paywall() {
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
             <Lock size={26} />
           </motion.div>
-          <h1 className="text-3xl font-extrabold">{t('packages.activateTitle')}</h1>
-          <p className="mt-1 text-white/80">{t('packages.activateSub')}</p>
+          <h1 className="text-3xl font-extrabold">{t(trialExpired ? 'packages.trialEndedTitle' : 'packages.activateTitle')}</h1>
+          <p className="mt-1 text-white/80">{t(trialExpired ? 'packages.trialEndedSub' : 'packages.activateSub')}</p>
         </div>
 
-        <div className="mx-auto mt-7 grid max-w-4xl gap-4 md:grid-cols-3">
-          {Object.values(TIERS).map((ti) => {
+        <div className={cx('mx-auto mt-7 grid gap-4', trialExpired ? 'max-w-2xl md:grid-cols-2' : 'max-w-4xl md:grid-cols-3')}>
+          {plans.map((ti) => {
             const Icon = ICONS[ti.id]; const accent = PACKAGE_FEATURES[ti.id].accent
             const active = selected === ti.id
+            const noTrial = trialExpired || (paidOnly && active)
             return (
-              <button key={ti.id} onClick={() => { setSelected(ti.id); setPaidOnly(Boolean(clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId)); setError('') }}
+              <button key={ti.id} onClick={() => { setSelected(ti.id); setPaidOnly(usedTrial); setError('') }}
                 className={cx('card relative p-5 text-start transition-all', active ? 'ring-2 ring-white scale-[1.02]' : 'opacity-90 hover:opacity-100')}>
                 {active && <span className="absolute top-3 flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-white end-3"><Check size={14} /></span>}
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl text-white" style={{ background: accent }}><Icon size={22} /></div>
@@ -92,7 +97,7 @@ export default function Paywall() {
                     </>
                   )}
                 </p>
-                {ti.price > 0 && <p className={cx('mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-extrabold', paidOnly && active ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>{paidOnly && active ? t('packages.noTrialBadge') : trialLabel(ti, t)}</p>}
+                {ti.price > 0 && <p className={cx('mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-extrabold', noTrial ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>{noTrial ? t('packages.noTrialBadge') : trialLabel(ti, t)}</p>}
               </button>
             )
           })}
