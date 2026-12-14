@@ -1,3 +1,10 @@
+/assets/desk.js
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+/desk.css
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+
 # Account routes stay crawlable so Google can read noindex. Authentication remains unchanged.
 /loyalty
   X-Robots-Tag: noindex, nofollow, noarchive

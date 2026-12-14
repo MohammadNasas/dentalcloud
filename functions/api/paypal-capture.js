@@ -307,7 +307,9 @@ async function finalizeLegacyOrder({ base, accessToken, supaUrl, headers, userId
   return json({ ok: true, tier, clinicId })
 }
 
-export const onRequestPost = async ({ request, env }) => {
+import { trackCheckout } from '../_lib/checkoutIssues.js'
+
+async function checkout({ request, env }, actor) {
   const id = env.PAYPAL_CLIENT_ID, secret = env.PAYPAL_SECRET
   if (!id || !secret) return json({ ok: false, error: 'not_configured' }, 503)
   const supaUrl = env.SUPABASE_URL, serviceKey = env.SUPABASE_SERVICE_ROLE_KEY
@@ -319,6 +321,8 @@ export const onRequestPost = async ({ request, env }) => {
   try {
     const user = await authenticatedUser(supaUrl, serviceKey, request)
     if (!user) return json({ ok: false, error: 'unauthorized' }, 401)
+    actor.user = user.id
+    actor.clinic = payload?.clinicId
     const base = (env.PAYPAL_BASE || 'https://api-m.paypal.com').replace(/\/$/, '')
     const tok = await token(base, id, secret)
     if (!tok.access_token) return json({ ok: false, error: 'auth_failed' }, 400)
@@ -341,3 +345,5 @@ export const onRequestPost = async ({ request, env }) => {
     return json({ ok: false, error: 'server_error', message: String(e.message || e) }, 500)
   }
 }
+
+export const onRequestPost = trackCheckout('capture', checkout)

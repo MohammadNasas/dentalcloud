@@ -79,7 +79,10 @@ export default defineConfig(({ mode }) => ({
     }),
   ],
   base: mode === 'electron' ? './' : '/', // deep web links need origin-relative assets
-  build: { rollupOptions: { input: mode === 'electron' ? landingEntry : { main: landingEntry, english: englishEntry } } },
+  build: { rollupOptions: mode === 'electron' ? { input: landingEntry } : {
+    input: { main: landingEntry, english: englishEntry, desk: fileURLToPath(new URL('./src/desk/main.jsx', import.meta.url)) },
+    output: { entryFileNames: chunk => chunk.name === 'desk' ? 'assets/desk.js' : 'assets/[name]-[hash].js' },
+  } },
   server: {
     host: true, // expose on LAN so the app opens from any device on the same network
     port: 5173,

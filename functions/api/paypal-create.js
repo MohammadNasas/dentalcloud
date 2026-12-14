@@ -288,7 +288,9 @@ async function cancelSubscription(base, accessToken, subscriptionId) {
   })
 }
 
-export const onRequestPost = async ({ request, env }) => {
+import { trackCheckout } from '../_lib/checkoutIssues.js'
+
+async function checkout({ request, env }, actor) {
   const id = env.PAYPAL_CLIENT_ID, secret = env.PAYPAL_SECRET
   if (!id || !secret) return json({ error: 'not_configured' }, 503)
   const supaUrl = env.SUPABASE_URL, serviceKey = env.SUPABASE_SERVICE_ROLE_KEY
@@ -310,6 +312,8 @@ export const onRequestPost = async ({ request, env }) => {
     const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' }
     const user = await authenticatedUser(supaUrl, serviceKey, request)
     if (!user) return json({ error: 'unauthorized' }, 401)
+    actor.user = user.id
+    actor.clinic = clinicId
     if (!await userOwnsClinic(supaUrl, headers, user.id, clinicId)) return json({ error: 'clinic_access_denied' }, 403)
 
     const clinicRow = await loadClinic(supaUrl, headers, clinicId)
@@ -383,3 +387,5 @@ export const onRequestPost = async ({ request, env }) => {
     return json({ error: 'request_failed', message: String(e.message || e), details: e.details }, e.status || 500)
   }
 }
+
+export const onRequestPost = trackCheckout('create', checkout)
