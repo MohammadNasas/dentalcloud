@@ -32,10 +32,12 @@ async function authenticate(env, bearer) {
   if (!/^Bearer [a-zA-Z0-9._-]+$/.test(bearer) || bearer.length>10000) return null
   const res = await fetch(env.SUPABASE_URL.replace(/\/$/,'')+'/auth/v1/user',{
     headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:bearer},
-    redirect:'error', signal:AbortSignal.timeout(10000),
+    // Older Pages runtimes reject redirect: 'error' before making the request.
+    // Inspect the response ourselves so neither auth header can be forwarded.
+    redirect:'manual', signal:AbortSignal.timeout(10000),
   })
   if (!res.ok) {
-    if (res.status>=500) throw new ApiError('unavailable',503)
+    if (res.status<400 || res.status>=500) throw new ApiError('unavailable',503)
     return null
   }
   const user = await res.json()

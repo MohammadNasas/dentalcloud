@@ -17,6 +17,23 @@ const req=(payload,extra={},target=url)=>handleConsole({env,params:{key},request
   body:JSON.stringify(payload),
 }:{})},hash)
 
+test('Pages can validate owner sessions and never forwards credentials across a redirect',async t=>{
+  let status=401
+  const calls=[]
+  t.mock.method(globalThis,'fetch',async (path,options)=>{
+    // The deployed Pages compatibility date rejects redirect: error before sending.
+    if(options.redirect==='error') throw new TypeError('Unsupported redirect mode')
+    calls.push([path, options.redirect])
+    return new Response(null,{status,headers:status===302?{Location:'https://other.invalid/'}:{}})
+  })
+  assert.equal((await req({action:'overview'})).status,403)
+  status=302
+  const rejected=await req({action:'login',username:'test',password:'fake'})
+  assert.equal(rejected.status,503)
+  assert.equal(rejected.headers.get('set-cookie'),null)
+  assert.deepEqual(calls,Array(2).fill([env.SUPABASE_URL+'/auth/v1/user','manual']))
+})
+
 test('private dashboard requires path, origin, verified owner, cookie and database session',async t=>{
   let actor=null, sent, count=0
   t.mock.method(globalThis,'fetch',async (path,options)=>{
