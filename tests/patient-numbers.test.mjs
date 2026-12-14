@@ -43,6 +43,9 @@ test('server numbers are reserved per clinic for owners and staff, including los
   await insert(legacy,' f-7 ')
   await db.exec(await sql('patient_file_numbers'))
   await db.exec(await sql('patient_file_numbers'))
+  assert.equal((await db.query(`select count(*)::int as protected from pg_class
+    where relnamespace='dentalcloud_private'::regnamespace and relrowsecurity
+    and relname in ('patient_number_keys','patient_number_counters')`)).rows[0].protected, 2)
   await asUser(db, ids.ownerA)
   assert.equal(await current(legacy),' f-7 ')
   assert.equal(await insert(ids.patientA,'F-٧'),'F-٧')

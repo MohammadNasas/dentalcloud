@@ -21,6 +21,8 @@ create table if not exists dentalcloud_private.patient_number_counters (
   clinic_id uuid primary key references public.clinics(id) on delete cascade,
   last_number bigint not null
 );
+alter table dentalcloud_private.patient_number_keys enable row level security;
+alter table dentalcloud_private.patient_number_counters enable row level security;
 revoke all on dentalcloud_private.patient_number_keys, dentalcloud_private.patient_number_counters
   from public, anon, authenticated;
 
