@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
+import { duplicateFileNumbers, fileNumberKey } from '../lib/patientNumbers'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { UserPlus, Users, FileDown, FileUp, Phone, ChevronLeft, ChevronRight, CalendarClock } from 'lucide-react'
@@ -21,6 +22,7 @@ export default function Patients() {
   const { patients, appointments, clinic, can, balanceForPatient, getDoctor, recordsForPatient, paymentsForPatient, importPatients, readOnly, currentUser, canViewPatientFinance, allowed } = useStore()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   useOnboardingAction('patient', () => setAddOpen(true))
@@ -28,6 +30,7 @@ export default function Patients() {
   const Chevron = isRTL ? ChevronLeft : ChevronRight
   const currency = clinic?.settings?.currency || 'JOD'
 
+  const duplicateNumbers = useMemo(() => duplicateFileNumbers(patients), [patients])
   const nextApptFor = useMemo(() => {
     const map = {}
     const now = new Date()
@@ -41,16 +44,18 @@ export default function Patients() {
   const allowBalances = can('clinicBalances') && allowed('finances.view')
   const allowAppointments = can('appointments')
   const localDay = new Date().toDateString()
+  const reviewing = onlyDuplicates && duplicateNumbers.size > 0
   const { list, counts, activeFilter } = useMemo(() => filterPatients({
-    patients, appointments, balanceForPatient, query: q, filter, allowBalances, allowAppointments,
-  }), [patients, appointments, balanceForPatient, q, filter, allowBalances, allowAppointments, localDay])
-  const filtered = Boolean(q.trim()) || activeFilter !== 'all'
+    patients: reviewing ? patients.filter(p => duplicateNumbers.has(fileNumberKey(p.fileNo))) : patients,
+    appointments, balanceForPatient, query: q, filter, allowBalances, allowAppointments,
+  }), [patients, appointments, balanceForPatient, q, filter, allowBalances, allowAppointments, localDay, reviewing, duplicateNumbers])
+  const filtered = reviewing || Boolean(q.trim()) || activeFilter !== 'all'
   const filterLabel = {
     debt: lang === 'ar' ? 'عليهم مستحقات' : 'Outstanding balances',
     today: lang === 'ar' ? 'مواعيد اليوم' : "Today's appointments",
     new: lang === 'ar' ? 'آخر 30 يومًا' : 'Last 30 days',
   }[activeFilter]
-  const clearFilters = () => { setQ(''); setFilter('all') }
+  const clearFilters = () => { setQ(''); setFilter('all'); setOnlyDuplicates(false) }
 
   async function doExportAll() {
     setExporting(true)
@@ -79,6 +84,15 @@ export default function Patients() {
         <SearchInput value={q} onChange={setQ} placeholder={t('patient.searchPlaceholder')} />
       </PageHero>
 
+      {duplicateNumbers.size > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <span>{lang === 'ar' ? 'في ملفات قديمة بنفس الرقم. تأكد من اسم المريض ورقم هاتفه قبل التعديل.' : 'Some files share a number. Check the patient’s name and phone before editing.'}</span>
+          <button type="button" className="min-h-10 font-bold underline" aria-pressed={reviewing}
+            onClick={() => { clearFilters(); setOnlyDuplicates(!reviewing) }}>
+            {reviewing ? (lang === 'ar' ? 'عرض الكل' : 'Show all') : (lang === 'ar' ? 'مراجعة الأرقام المكررة' : 'Review duplicate numbers')}
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <PatientFilters value={activeFilter} onChange={setFilter} counts={counts} allowBalances={allowBalances} allowAppointments={allowAppointments} lang={lang} />
         <p className="min-w-0 text-xs text-ink-500" role="status" aria-live="polite">
@@ -114,7 +128,7 @@ export default function Patients() {
                     <Avatar name={p.name} size={50} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold text-ink-800">{name}</p>
-                      <p className="truncate text-xs text-ink-400">#{p.fileNo} {p.age ? `· ${p.age} ${lang === 'ar' ? 'سنة' : 'yrs'}` : ''}</p>
+                      <p className="truncate text-xs text-ink-400">#{p.fileNo} {duplicateNumbers.has(fileNumberKey(p.fileNo)) && <span className="font-semibold text-amber-800">{lang === 'ar' ? 'رقم مكرر' : 'Duplicate number'}</span>} {p.age ? `· ${p.age} ${lang === 'ar' ? 'سنة' : 'yrs'}` : ''}</p>
                     </div>
                     <Chevron size={18} className="text-ink-300 transition-colors group-hover:text-brand-500" />
                   </div>

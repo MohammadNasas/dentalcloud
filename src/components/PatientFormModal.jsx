@@ -1,6 +1,7 @@
 import { useFormDraft } from '../lib/useFormDraft'
 import DraftNotice from './DraftNotice'
-import { useState, useEffect, useRef } from 'react'
+import { fileNumberKey } from '../lib/patientNumbers'
+import { useLayoutEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { UserPlus, Save } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext'
@@ -19,7 +20,7 @@ const empty = {
 
 export default function PatientFormModal({ open, onClose, patient, onSaved }) {
   const { t, lang } = useI18n()
-  const { addPatient, updatePatient, doctors, currentUser, can, allowed, readOnly } = useStore()
+  const { addPatient, updatePatient, patients, doctors, currentUser, can, allowed, readOnly } = useStore()
   const navigate = useNavigate()
   const draft = useFormDraft('patient:' + (patient?.id || 'new'), () => ({
     ...empty,
@@ -32,28 +33,34 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
   const setForm = draft.set
   const { saving, runSave } = useSaveAction()
 
+  const currentForm = useRef(null)
+  useLayoutEffect(() => {
+    currentForm.current = open ? form : null
+    return () => { currentForm.current = null }
+  }, [open, form])
+  const key = fileNumberKey(form.fileNo)
+  const duplicate = key && patients.some(p => p.id !== form.id && fileNumberKey(p.fileNo) === key)
+  const conflict = duplicate && key !== fileNumberKey(patient?.fileNo)
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const age = form.dob ? calcAge(form.dob) : form.age || ''
 
   function submit() { return runSave(async () => {
     // One name, mirrored to nameAr, so the edited name shows in every language.
-    const data = { ...form, id: form.id, nameAr: form.name, age }
+    const data = { ...form, id: form.id, nameAr: form.name, age,
+      fileNo: String(form.fileNo ?? '').trim() || patient?.fileNo || '' }
     if (!allowed('clinical.edit')) delete data.complaint
-    if (patient) {
-      if (!await updatePatient(patient.id, data)) return
+    // Global retry uses the same confirmation. Never clear a newer edit or a reopened form.
+    async function confirmed(saved) {
+      if (currentForm.current !== form) return
       await draft.clear()
-      toast(t('common.saved'))
-      onSaved?.(patient.id)
-      onClose()
-    } else {
-      const p = await addPatient(data)
-      if (!p) return
-      await draft.clear()
+      if (currentForm.current !== form) return
       toast(t('common.saved'))
       onClose()
-      if (onSaved) onSaved(p.id)
-      else navigate(`/patients/${p.id}`)
+      if (onSaved) onSaved(saved.id)
+      else if (!patient) navigate(`/patients/${saved.id}`)
     }
+    if (patient) await updatePatient(patient.id, data, confirmed)
+    else await addPatient(data, confirmed)
   }) }
 
   return (
@@ -66,7 +73,7 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
       footer={
         <>
           <button onClick={onClose} disabled={saving} className="btn-ghost">{t('common.cancel')}</button>
-          <button onClick={submit} className="btn-primary" disabled={readOnly || !allowed(patient ? 'patients.edit' : 'patients.create') || saving || draft.blocked || !form.name}><Save size={16} /> {saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
+          <button onClick={submit} className="btn-primary" disabled={readOnly || !allowed(patient ? 'patients.edit' : 'patients.create') || saving || draft.blocked || conflict || !form.name}><Save size={16} /> {saving ? (lang === 'ar' ? 'جارٍ الحفظ…' : 'Saving…') : t('common.save')}</button>
         </>
       }
     >
@@ -77,7 +84,10 @@ export default function PatientFormModal({ open, onClose, patient, onSaved }) {
           <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} autoFocus />
         </Field>
         <Field label={t('patient.fileNo')}>
-          <input className="input" value={form.fileNo} onChange={(e) => set('fileNo', e.target.value)} placeholder="auto" />
+          <input className="input" value={form.fileNo} aria-invalid={!!conflict} onChange={(e) => set('fileNo', e.target.value)} placeholder={patient?.fileNo || (lang === 'ar' ? 'تلقائي' : 'Auto')} />
+          {duplicate && <span role="alert" className="mt-1 block text-xs text-amber-800">{conflict
+            ? (lang === 'ar' ? 'رقم الملف مستخدم. اختر رقمًا آخر.' : 'File number already in use. Choose another.')
+            : (lang === 'ar' ? 'رقم قديم مكرر. تأكد من هوية المريض قبل تغييره.' : 'Existing duplicate. Verify the patient before changing it.')}</span>}
         </Field>
         <Field label={t('patient.phone')}>
           <input className="input" dir="ltr" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+962 7…" />

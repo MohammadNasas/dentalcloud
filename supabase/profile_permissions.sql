@@ -213,7 +213,7 @@ begin
   if p_table='patients' and old_data is null then saved:=saved||jsonb_build_object('assignedDoctorId',auth.uid()); end if;
   if p_table in ('payments','tooth_records') then saved:=saved||jsonb_build_object('doctorId',coalesce(old_data->>'doctorId',auth.uid()::text)); end if;
   if p_table='suggestions' then saved:=saved||jsonb_build_object('userId',auth.uid(),'userName',(select data->>'name' from public.doctors where id=auth.uid()),'clinicName',(select data->>'name' from public.clinics where id=cid)); end if;
-  execute format('insert into public.%I(id,clinic_id,data) values($1,$2,$3) on conflict(id) do update set data=excluded.data',p_table) using rid,cid,saved;
+  execute format('insert into public.%I(id,clinic_id,data) values($1,$2,$3) on conflict(id) do update set data=excluded.data returning data',p_table) into saved using rid,cid,saved;
   return dentalcloud_private.profile_read_record(p_table,saved,rid,cid);
 end $$;
 

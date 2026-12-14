@@ -1,3 +1,4 @@
+import { signupPlan } from '../lib/signupResume'
 import { trialLabel } from '../lib/subscriptionPlans.js'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
@@ -17,7 +18,7 @@ import WhatsAppIcon from '../components/WhatsAppIcon'
 
 export default function Login({ initialTab = 'signin', onBack, onTabChange }) {
   const { t, L, lang, toggleLang, isRTL } = useI18n()
-  const { login, register, resetPassword, mode, otpEmail, verifyOtp, resendOtp, cancelOtp } = useStore()
+  const { login, register, resetPassword, mode, otpEmail, otpDetails, verifyOtp, resendOtp, cancelOtp } = useStore()
   const [tab, setTab] = useState(initialTab)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -38,13 +39,19 @@ export default function Login({ initialTab = 'signin', onBack, onTabChange }) {
   }
   async function doResend() {
     setError(''); setResent(false)
-    await resendOtp(); setResent(true)
+    setBusy(true)
+    const res = await resendOtp()
+    setBusy(false)
+    if (res.ok) { setResent(true); setOtpCode('') }
+    else setError(lang === 'ar' ? 'تعذر إرسال الرمز. حاول مرة أخرى.' : 'Could not resend the code. Please try again.')
   }
 
   const [signin, setSignin] = useState({ email: '', password: '' })
-  const [reg, setReg] = useState({
-    clinicName: '', doctorName: '', email: '', password: '', specialty: '', tier: TIERS[new URLSearchParams(window.location.search).get('plan')]?.id || 'student',
-  })
+  const [reg, setReg] = useState(() => ({
+    clinicName: otpDetails?.clinicName || '', doctorName: otpDetails?.doctorName || '',
+    email: otpDetails?.email || '', password: '', specialty: otpDetails?.specialty || '',
+    tier: signupPlan(otpDetails?.billingPlan || new URLSearchParams(window.location.search).get('plan')),
+  }))
   const isCloud = mode === 'cloud'
   const isLocal = mode === 'local'
   const cloudRequired = mode === 'cloud-required'
@@ -83,6 +90,10 @@ export default function Login({ initialTab = 'signin', onBack, onTabChange }) {
     setBusy(true)
     const res = await register({ ...reg, billingPlan: reg.tier, tier: reg.tier === 'pro_monthly' ? 'pro' : reg.tier, email: reg.email.trim() })
     setBusy(false)
+    if (res.needsOtp) {
+      setReg(previous => ({ ...previous, password: '' }))
+      setOtpCode(''); setResent(false)
+    }
     // needsOtp isn't an error — it's the normal transition to the code screen.
     if (!res.ok && !res.needsOtp) setError(t(`auth.${res.error || 'signupFailed'}`) + (res.message ? ` (${res.message})` : ''))
   }
@@ -157,7 +168,7 @@ export default function Login({ initialTab = 'signin', onBack, onTabChange }) {
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center justify-between">
             {onBack ? (
-              <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold text-ink-500 hover:text-brand-600">
+              <button disabled={busy} onClick={() => { if (otpEmail) cancelOtp(); onBack() }} className="flex items-center gap-1.5 text-sm font-bold text-ink-500 hover:text-brand-600">
                 <ArrowRight size={16} className={cx(!isRTL && 'rotate-180')} /> {t('common.back')}
               </button>
             ) : (
@@ -201,8 +212,8 @@ export default function Login({ initialTab = 'signin', onBack, onTabChange }) {
                 <button disabled={busy} className="btn-primary w-full !py-3">{busy ? <Spinner /> : t('auth.verify')}</button>
               </form>
               <div className="flex items-center justify-between text-sm">
-                <button type="button" onClick={doResend} className="font-bold text-brand-600 hover:underline">{t('auth.resendCode')}</button>
-                <button type="button" onClick={cancelOtp} className="text-ink-400 hover:text-ink-600">{t('common.cancel')}</button>
+                <button type="button" disabled={busy} onClick={doResend} className="font-bold text-brand-600 hover:underline">{t('auth.resendCode')}</button>
+                <button type="button" disabled={busy} onClick={() => { cancelOtp(); setError(''); setOtpCode(''); setResent(false); setTab('register') }} className="text-ink-400 hover:text-ink-600">{t('common.cancel')}</button>
               </div>
             </div>
           ) : forgot.open ? (
@@ -302,9 +313,9 @@ export default function Login({ initialTab = 'signin', onBack, onTabChange }) {
                 </Field>
               </div>
               <Field label={t('auth.choosePlan')}>
-                <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
+                <div className="grid grid-cols-3 gap-1.5">
                   {Object.values(TIERS).map((tier) => (
-                    <button type="button" key={tier.id} onClick={() => setReg({ ...reg, tier: tier.id })}
+                    <button type="button" key={tier.id} aria-pressed={reg.tier === tier.id} disabled={busy} onClick={() => { setReg({ ...reg, tier: tier.id }); setError('') }}
                       className={cx('rounded-xl border-2 p-2.5 text-center transition-all', reg.tier === tier.id ? 'border-brand-500 bg-brand-50' : 'border-ink-200 hover:border-ink-300')}>
                       {reg.tier === tier.id && <CheckCircle2 size={14} className="mx-auto mb-1 text-brand-500" />}
                       <p className="text-xs font-bold text-ink-700">{L(tier)}</p>

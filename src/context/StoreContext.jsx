@@ -1,3 +1,4 @@
+import { clearSignup, rememberSignup, resumeSignup } from '../lib/signupResume.js'
 import { hasVerifiedPaidAccess, manualTrialNeedsPayment } from '../lib/entitlement.js'
 import { normalizeTreatmentRecord } from '../lib/treatmentStatus.js'
 import { clearDraftScope, draftScope } from '../lib/draftStorage.js'
@@ -40,7 +41,14 @@ export function StoreProvider({ children }) {
   const [profileWelcome, setProfileWelcome] = useState(null)
   const [booting, setBooting] = useState(true)
   const [recovery, setRecovery] = useState(false)
-  const [pendingOtp, setPendingOtp] = useState(null) // { email, pending } when email confirmation is on
+  const [pendingOtp, setPendingOtp] = useState(() =>
+    backend.mode === 'cloud' && /^\/register\/?$/.test(window.location.pathname) ? resumeSignup() : null)
+  const cancelOtp = useCallback(() => { clearSignup(); setPendingOtp(null) }, [])
+  useEffect(() => {
+    if (!pendingOtp) return
+    const timer = setTimeout(cancelOtp, Math.max(0, pendingOtp.expires - Date.now()))
+    return () => clearTimeout(timer)
+  }, [pendingOtp, cancelOtp])
   const [paymentResult, setPaymentResult] = useState(null) // result after returning from PayPal
   const [isOwner, setIsOwner] = useState(false) // app owner → sees the global suggestions inbox
   const [loadError, setLoadError] = useState(false)
@@ -90,6 +98,8 @@ export function StoreProvider({ children }) {
       const me = await backend.restore()
       if (me && me.clinic) {
         if (version !== sessionLoadVersion.current) return false
+        clearSignup()
+        setPendingOtp(null)
         if (typeof onProfileReady === 'function') onProfileReady(me.user)
         if (backend.mode === 'cloud' && manualTrialNeedsPayment(me.clinic)) {
           // Only the owner and billing context are needed to renew.
@@ -339,18 +349,22 @@ export function StoreProvider({ children }) {
   const register = useCallback(async (payload) => {
     const res = await backend.signUp(payload)
     if (res.ok) await loadSession()
-    else if (res.needsOtp) setPendingOtp({ email: res.email, pending: res.pending })
+    else if (res.needsOtp) setPendingOtp(rememberSignup(res.pending))
     return res
   }, [loadSession])
 
   const verifyOtp = useCallback(async (token) => {
     if (!pendingOtp) return { ok: false }
     const res = await backend.verifyOtp(pendingOtp.email, token, pendingOtp.pending)
-    if (res.ok) { setPendingOtp(null); await loadSession() }
+    if (res.ok) { cancelOtp(); await loadSession() }
     return res
-  }, [pendingOtp, loadSession])
-  const resendOtp = useCallback(() => (pendingOtp ? backend.resendOtp(pendingOtp.email) : Promise.resolve({ ok: false })), [pendingOtp])
-  const cancelOtp = useCallback(() => setPendingOtp(null), [])
+  }, [pendingOtp, loadSession, cancelOtp])
+  const resendOtp = useCallback(async () => {
+    if (!pendingOtp) return { ok: false }
+    const res = await backend.resendOtp(pendingOtp.email)
+    if (res.ok) setPendingOtp(rememberSignup(pendingOtp.pending))
+    return res
+  }, [pendingOtp])
 
   const logout = useCallback(async () => {
     if (importPendingRef.current) { toast('انتظر تأكيد الاستيراد. / Wait for the import to finish.'); return }
@@ -373,7 +387,7 @@ export function StoreProvider({ children }) {
 
   // Drafts update immediately for typing. Success is reported only after the
   // server confirms; failed drafts remain visible with an explicit retry.
-  const upsert = useCallback((key, table, obj) => {
+  const upsert = useCallback((key, table, obj, onConfirmed) => {
     if (stateRef.current.currentUser?.staffProfile) {
       const user = stateRef.current.currentUser
       const patient = stateRef.current.patients.find(p => p.id === (table === 'patients' ? obj.id : obj.patientId))
@@ -396,12 +410,23 @@ export function StoreProvider({ children }) {
       const exists = s[key].some((x) => x.id === saved.id)
       return { ...s, [key]: exists ? s[key].map((x) => (x.id === saved.id ? saved : x)) : [...s[key], saved] }
     })
-    apply(obj)
+    // A new file or a changed number must be confirmed before it appears in searches.
+    if (table !== 'patients' || stateRef.current.patients.some(p => p.id === obj.id && p.fileNo === obj.fileNo)) apply(obj)
     const userId = stateRef.current.currentUser?.id
-    return queueRef.current.enqueue(`${table}:${obj.id}`, () => backend.save(table, obj), (saved) => {
+    return queueRef.current.enqueue(`${table}:${obj.id}`, async () => {
+      try { return await backend.save(table, obj) }
+      catch (error) {
+        // A number collision requires editing the draft. Retrying unchanged would block sign-out forever.
+        if (table !== 'patients' || error?.message !== 'patient_file_number_taken') throw error
+        toast('رقم الملف مستخدم. اختر رقمًا آخر. / File number already in use. Choose another.')
+        return null
+      }
+    }, (saved) => {
+      if (!saved) return
       apply(saved)
       if (table === 'patients' || table === 'appointments')
         confirmOnboardingSave(obj.clinicId, userId, table === 'patients' ? 'patient' : 'appointment', saved)
+      onConfirmed?.(saved)
     })
   }, [isDemo])
 
@@ -481,10 +506,15 @@ export function StoreProvider({ children }) {
   }, [isDemo, can])
 
   // ── Mutations (draft state + confirmed result) ───────────────────────────
-  const addPatient = useCallback((data) => {
+  const addPatient = useCallback((data, onConfirmed) => {
+    const previous = stateRef.current.patients.find(p => p.id === data.id)
+    if (previous) {
+      // A recovered draft may belong to a write whose confirmation was lost.
+      return upsert('patients', 'patients', { ...previous, ...data, fileNo: data.fileNo || previous.fileNo }, onConfirmed)
+    }
     const patient = {
       id: data.id || backend.genId(), clinicId: clinic.id,
-      fileNo: data.fileNo || String(1000 + stateRef.current.patients.length + 1),
+      fileNo: String(data.fileNo ?? '').trim(),
       name: data.name || '', nameAr: data.nameAr || data.name || '',
       phone: data.phone || '', gender: data.gender || '', dob: data.dob || '',
       age: data.age || '', occupation: data.occupation || '', address: data.address || '',
@@ -494,15 +524,15 @@ export function StoreProvider({ children }) {
       createdBy: currentUser?.id, createdAt: new Date().toISOString(),
       assignedDoctorId: currentUser?.staffProfile ? currentUser.id : (data.assignedDoctorId || currentUser?.id),
     }
-    return upsert('patients', 'patients', patient)
-  }, [clinic, currentUser, state.patients.length, upsert])
+    return upsert('patients', 'patients', patient, onConfirmed)
+  }, [clinic, currentUser, upsert])
 
-  const updatePatient = useCallback((id, patch) => {
+  const updatePatient = useCallback((id, patch, onConfirmed) => {
     const old = stateRef.current.patients.find((p) => p.id === id)
     if (!old) return
     const resolvedPatch = typeof patch === 'function' ? patch(old) : patch
     if (!resolvedPatch) return
-    return upsert('patients', 'patients', { ...old, ...resolvedPatch })
+    return upsert('patients', 'patients', { ...old, ...resolvedPatch }, onConfirmed)
   }, [upsert])
 
   const deletePatient = useCallback((id) => {
@@ -633,7 +663,7 @@ export function StoreProvider({ children }) {
     booting, loadError, retryLoad, recovery, mode: backend.mode,
     saveStatus, retrySaves: queueRef.current.retry,
     pendingDeletes, undoDelete: undoRef.current.undo,
-    otpEmail: pendingOtp?.email || null, verifyOtp, resendOtp, cancelOtp,
+    otpEmail: pendingOtp?.email || null, otpDetails: pendingOtp?.pending, verifyOtp, resendOtp, cancelOtp,
     paymentResult, dismissPaymentResult,
     clinic, currentUser, tier, can, isOwner, readOnly: isDemo || subscriptionReadOnly, subscriptionReadOnly, demoMode: isDemo,
     allowed, canEditPatient, canViewPatientFinance, refreshAppointments, refreshClinic: loadSession,

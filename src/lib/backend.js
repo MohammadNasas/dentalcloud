@@ -20,6 +20,8 @@ import { isStudentEmail } from './studentEmail.js'
 //    genId()                        -> new id (uuid in cloud)
 // ──────────────────────────────────────────────────────────────────────────
 import { isCloud, supabase } from './supabaseClient'
+import { signupDetails } from './signupResume.js'
+import { numberLocalPatient } from './patientNumbers.js'
 import { createCloudWrites } from './cloudWrites.js'
 import { profileRPC, staffBootstrap, profileTables } from './clinicProfiles'
 import { loadOwnerClinic } from './clinicBootstrap.js'
@@ -120,6 +122,7 @@ const localBackend = {
     const db = getOrInitDB()
     const col = LOCAL[table]
     if (table === 'expenses' && !db.expenses) db.expenses = []
+    if (table === 'patients') obj = numberLocalPatient(db, obj)
     const i = db[col].findIndex((x) => x.id === obj.id)
     if (i >= 0) db[col][i] = obj
     else db[col].push(obj)
@@ -131,8 +134,14 @@ const localBackend = {
     if (!patients.length || patients.length > 500 || patients.some(p => p.clinicId !== patients[0].clinicId)) throw new Error('invalidBatch')
     const db = getOrInitDB()
     const ids = new Set(db.patients.map(p => p.id))
-    const inserted = patients.filter(p => !ids.has(p.id))
-    db.patients.push(...inserted)
+    const inserted = []
+    for (const patient of patients) {
+      if (ids.has(patient.id)) continue
+      const saved = numberLocalPatient(db, patient)
+      ids.add(saved.id)
+      inserted.push(saved)
+      db.patients.push(saved)
+    }
     if (!saveDB(db)) throw new Error('Could not save on this device')
     return { inserted, skipped: patients.length - inserted.length }
   },
@@ -222,7 +231,7 @@ const cloudBackend = {
       return await createClinicForUser(data.user.id, { ...payload, email })
     }
     // Email confirmation is ON → ask for the code, create clinic after verifying.
-    return { ok: false, needsOtp: true, email, pending: { ...payload, email } }
+    return { ok: false, needsOtp: true, email, pending: signupDetails({ ...payload, email }) }
   },
 
   // Verify the emailed signup code, then create the clinic.

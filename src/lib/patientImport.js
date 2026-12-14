@@ -1,3 +1,4 @@
+import { fileNumberKey } from './patientNumbers.js'
 import { parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import { treatmentTotals } from './treatmentBilling.js'
 
@@ -210,6 +211,8 @@ export function rowIssues(row, options = {}, existing = [], knownDuplicates) {
   if (row.formulas.length) warnings.push('formula')
   if (!row.phone) warnings.push('noPhone')
   const duplicates = knownDuplicates ?? duplicateCandidates(row, existing)
+  const file = fileNumberKey(row.fileNo)
+  if (file && duplicates.some(p => fileNumberKey(p.fileNo) === file)) errors.push('patient_file_number_taken')
   if (duplicates.length && !row.duplicateAccepted) errors.push('duplicate')
   if (!row.reviewed) errors.push('review')
   return { errors: [...new Set(errors)], warnings: [...new Set(warnings)], duplicates }

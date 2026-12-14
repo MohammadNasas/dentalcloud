@@ -86,6 +86,13 @@ test('no save until individual review and duplicate decision', async () => {
   row.duplicateAccepted=true
   assert.equal((await prepareImport([row],{...context,existing:[{name:'Test Patient'}]})).length,1)
 })
+test('accepting a similar patient cannot reuse a file number in the clinic or batch', async () => {
+  const row = { ...approved(), fileNo: 'F-٧', duplicateAccepted: true }
+  const another = { ...row, fileNo: ' f-7 ', name: 'Other', key: 'other' }
+  assert.ok(rowIssues(row,options,[another]).errors.includes('patient_file_number_taken'))
+  await assert.rejects(prepareImport([row,another],context),/reviewRequired/)
+  await assert.rejects(prepareImport([row],{ ...context, existing: [another] }),/reviewRequired/)
+})
 test('currency mismatch and unavailable financial plan block opening balances', () => {
   assert.ok(rowIssues({...approved(),currency:'USD'},options).errors.includes('currency'))
   assert.ok(rowIssues(approved(),{...options,allowBalances:false}).errors.includes('financialPlan'))
