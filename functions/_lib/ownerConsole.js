@@ -19,8 +19,13 @@ const html = `<!doctype html><html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>إدارة DentalCloud</title><link rel="icon" href="/logo.png">
-<link rel="stylesheet" href="/desk.css"><script type="module" src="/assets/desk.js"></script>
-</head><body><div id="root"></div></body></html>`
+<link rel="stylesheet" href="/desk.css"><script defer src="/assets/owner-panel.js"></script>
+</head><body><div id="root"><main class="gate"><section class="login">
+<div class="brand" dir="ltr"><img src="/logo.png" alt="">Dental<span>Cloud</span></div>
+<h1>لوحة المالك</h1><p role="status">جارٍ فتح اللوحة…</p>
+<noscript><p>تحتاج اللوحة إلى JavaScript لفتح شاشة الدخول.</p></noscript>
+<p>إذا تأخّر ظهور شاشة الدخول، <a href="">أعد تحميل اللوحة</a>.</p>
+</section></main></div></body></html>`
 const cookie = (token='') => '__Host-dcDesk='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+(token ? '1200' : '0')
 const json = (data,status=200,setCookie) => new Response(JSON.stringify(data), {
   status, headers: { ...headers, 'Content-Type': 'application/json', ...(setCookie ? {'Set-Cookie':setCookie} : {}) },

@@ -56,7 +56,12 @@ test('private dashboard requires path, origin, verified owner, cookie and databa
   assert.equal(shell.status,200)
   assert.match(shell.headers.get('cache-control'),/no-store/)
   assert.match(shell.headers.get('content-security-policy'),/frame-ancestors 'none'/)
-  assert.doesNotMatch(await shell.text(),/test-only|gmail|analytics/)
+  const html=await shell.text()
+  assert.doesNotMatch(html,/test-only|gmail|analytics/)
+  assert.match(html,/<script defer src="\/assets\/owner-panel\.js"><\/script>/)
+  assert.match(html,/<div id="root"><main class="gate">/)
+  assert.match(html,/<a href="">أعد تحميل اللوحة<\/a>/)
+  assert.doesNotMatch(html,/type="password"|<form/)
   assert.equal((await req(login)).status,403)
   actor={...user,email:'other@example.invalid'}
   assert.equal((await req(login)).status,403)

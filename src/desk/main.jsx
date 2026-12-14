@@ -26,8 +26,19 @@ const issues = {
   pending_other_plan:'طلب معلّق لخطة أخرى',subscription_clinic_mismatch:'اختلاف العيادة المرتبطة',
   bad_subscription_reference:'مرجع الاشتراك غير صالح',trial_not_reserved:'لم يُحجز شهر التجربة',amount_mismatch:'المبلغ غير مطابق',
 }
+async function getOwnerSession() {
+  // A stalled session refresh in another tab must not disable this form indefinitely.
+  let timeout
+  try {
+    const result=await Promise.race([
+      supabase?.auth.getSession(),
+      new Promise((_,reject)=>{ timeout=setTimeout(()=>reject(new Error('unavailable')),12000) }),
+    ])
+    return result?.data?.session
+  } finally { clearTimeout(timeout) }
+}
 async function call(action, args={}) {
-  const session = (await supabase?.auth.getSession())?.data?.session
+  const session = await getOwnerSession()
   if (!session?.access_token) throw new Error('owner')
   const res = await fetch(location.pathname,{
     method:'POST', mode:'cors', credentials:'same-origin', cache:'no-store', redirect:'error',
@@ -228,4 +239,16 @@ function App() {
   },[data])
   return data ? <Dashboard {...{data,execute,busy,error,message,clear}}/> : <Login {...{busy,error,execute}}/>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+class OwnerScreen extends React.Component {
+  state = { failed:false }
+  static getDerivedStateFromError() { return {failed:true} }
+  render() {
+    if (!this.state.failed) return <App/>
+    return <main className="gate"><section className="login">
+      <Brand/><h1>لوحة المالك</h1>
+      <p role="alert">تعذّر عرض اللوحة. أعد تحميل الصفحة للمحاولة من جديد.</p>
+      <button type="button" className="primary" onClick={()=>location.reload()}>إعادة تحميل اللوحة</button>
+    </section></main>
+  }
+}
+createRoot(document.getElementById('root')).render(<OwnerScreen/>)

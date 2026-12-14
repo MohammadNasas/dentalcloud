@@ -4,6 +4,7 @@ import obfuscator from 'vite-plugin-javascript-obfuscator'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { localizedLandingHtml } from './scripts/localized-landing.mjs'
+import { ownerPanel } from './scripts/owner-panel.mjs'
 
 const landingEntry = fileURLToPath(new URL('./index.html', import.meta.url))
 const englishEntry = fileURLToPath(new URL('./en/index.html', import.meta.url))
@@ -56,6 +57,7 @@ const LIGHT = {
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    ...(mode === 'electron' ? [] : [ownerPanel()]),
     ...(mode === 'electron' ? [] : [{
       name: 'localized-landing',
       transformIndexHtml: {
@@ -80,8 +82,7 @@ export default defineConfig(({ mode }) => ({
   ],
   base: mode === 'electron' ? './' : '/', // deep web links need origin-relative assets
   build: { rollupOptions: mode === 'electron' ? { input: landingEntry } : {
-    input: { main: landingEntry, english: englishEntry, desk: fileURLToPath(new URL('./src/desk/main.jsx', import.meta.url)) },
-    output: { entryFileNames: chunk => chunk.name === 'desk' ? 'assets/desk.js' : 'assets/[name]-[hash].js' },
+    input: { main: landingEntry, english: englishEntry },
   } },
   server: {
     host: true, // expose on LAN so the app opens from any device on the same network
