@@ -1,4 +1,5 @@
 import { saveSubscription } from '../../src/lib/saveSubscription.js'
+import { claimPaypalIdentity, cancelSubscription } from '../_lib/trialIdentity.js'
 // Cloudflare Pages Function: finalizes PayPal checkout.
 // New flow: verifies an approved PayPal subscription/trial and activates the clinic.
 // Legacy flow: still captures old one-time PayPal orders if a user returns from one.
@@ -16,7 +17,6 @@ const expectedPrice = (tier, code) => {
 }
 const canonicalTier = (tier) => tier === 'economy' || tier === 'pro_monthly' ? 'pro' : tier
 const validTier = (tier) => Boolean(PRICES[tier] || LEGACY_PRICES[tier])
-const normalizeEmail = (email) => String(email || '').trim().toLowerCase()
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -90,15 +90,6 @@ async function updateSubscriptionPrice(base, accessToken, subscriptionId, sequen
   return r.ok
 }
 
-async function cancelSubscription(base, accessToken, subscriptionId) {
-  if (!subscriptionId) return
-  await fetch(`${base}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason: 'A free trial was already used for this account' }),
-  })
-}
-
 async function getTrialBySubscription(supaUrl, headers, subscriptionId) {
   const url = new URL(`${supaUrl}/rest/v1/subscription_trials`)
   url.searchParams.set('select', 'email,user_id,clinic_id,status,paypal_subscription_id,paypal_payer_id,paypal_email,paypal_payment_token_id,trial_started_at,trial_ends_at')
@@ -107,42 +98,6 @@ async function getTrialBySubscription(supaUrl, headers, subscriptionId) {
   if (!r.ok) throw new Error(`trial_lookup_failed: ${await r.text()}`)
   const rows = await r.json().catch(() => [])
   return Array.isArray(rows) ? rows[0] || null : null
-}
-
-function paypalIdentity(subscription) {
-  const payerId = String(subscription?.subscriber?.payer_id || '').trim()
-  const email = normalizeEmail(subscription?.subscriber?.email_address)
-  const paymentTokenId = String(
-    subscription?.subscriber?.payment_source?.card?.attributes?.vault?.id
-    || subscription?.subscriber?.payment_source?.paypal?.attributes?.vault?.id
-    || subscription?.payment_source?.card?.attributes?.vault?.id
-    || subscription?.payment_source?.paypal?.attributes?.vault?.id
-    || ''
-  ).trim()
-  return { payerId: payerId || null, email: email || null, paymentTokenId: paymentTokenId || null }
-}
-
-// App emails can be changed by creating a second account. The PayPal payer ID,
-// billing email, and saved payment token form the cross-account trial identity.
-async function claimPaypalIdentity(supaUrl, headers, subscriptionId, identity) {
-  if (!identity.payerId && !identity.email && !identity.paymentTokenId) return false
-  const url = new URL(`${supaUrl}/rest/v1/subscription_trials`)
-  url.searchParams.set('paypal_subscription_id', `eq.${subscriptionId}`)
-  const r = await fetch(url, {
-    method: 'PATCH',
-    headers: { ...headers, Prefer: 'return=minimal' },
-    body: JSON.stringify({
-      ...(identity.payerId ? { paypal_payer_id: identity.payerId } : {}),
-      ...(identity.email ? { paypal_email: identity.email } : {}),
-      ...(identity.paymentTokenId ? { paypal_payment_token_id: identity.paymentTokenId } : {}),
-      updated_at: new Date().toISOString(),
-    }),
-  })
-  // A unique-index conflict means that this PayPal/payment identity has already
-  // claimed a trial through another app account.
-  if (r.status === 409) return false
-  if (!r.ok) throw new Error(`paypal_identity_claim_failed: ${await r.text()}`)
-  return true
 }
 
 async function activateTrial(supaUrl, headers, subscriptionId, trialStartedAt, trialEndsAt) {
@@ -231,10 +186,16 @@ async function finalizeSubscription({ base, accessToken, supaUrl, headers, userI
   // remains retry-safe. Every new trial must have a reservation in the ledger.
   const legacyRetry = isCurrentSubscription && Boolean(clinic.trialStartedAt || clinic.trialUsedAt)
   if ((!trial || trial.clinic_id !== clinicId) && !legacyRetry) {
-    await cancelSubscription(base, accessToken, subscriptionId)
+    if (!trial && !sub.billing_info?.last_payment && sub.id === subscriptionId)
+      await cancelSubscription(base, accessToken, subscriptionId, 'Trial checkout no longer reserved')
     return json({ ok: false, error: 'trial_not_reserved' }, 409)
   }
-  if (trial && !await claimPaypalIdentity(supaUrl, headers, subscriptionId, paypalIdentity(sub))) {
+  const identityAccepted = trial ? await claimPaypalIdentity(supaUrl, headers, subscriptionId, sub) : true
+  if (identityAccepted === null) {
+    await cancelSubscription(base, accessToken, subscriptionId, 'Replaced trial checkout')
+    return json({ ok: false, error: 'trial_not_reserved' }, 409)
+  }
+  if (!identityAccepted) {
     await cancelSubscription(base, accessToken, subscriptionId)
     return json({ ok: false, error: 'trial_already_used', requiresPaidCheckout: true, clinicId, tier }, 409)
   }

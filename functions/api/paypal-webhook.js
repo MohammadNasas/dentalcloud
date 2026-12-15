@@ -1,4 +1,5 @@
 import { saveSubscription } from '../../src/lib/saveSubscription.js'
+import { claimPaypalIdentity, cancelSubscription } from '../_lib/trialIdentity.js'
 // Cloudflare Pages Function: PayPal subscription webhooks.
 // Route: POST /api/paypal-webhook
 // Configure this URL in PayPal and set PAYPAL_WEBHOOK_ID for signature verification.
@@ -15,7 +16,6 @@ const STOP_EVENTS = new Set([
   'BILLING.SUBSCRIPTION.CANCELLED',
   'BILLING.SUBSCRIPTION.EXPIRED',
 ])
-const normalizeEmail = (email) => String(email || '').trim().toLowerCase()
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -127,40 +127,25 @@ async function paypalSubscription(base, accessToken, subscriptionId) {
   return r.json()
 }
 
-async function claimPaypalIdentity(supaUrl, headers, subscriptionId, subscription) {
-  const payerId = String(subscription?.subscriber?.payer_id || '').trim()
-  const email = normalizeEmail(subscription?.subscriber?.email_address)
-  const paymentTokenId = String(
-    subscription?.subscriber?.payment_source?.card?.attributes?.vault?.id
-    || subscription?.subscriber?.payment_source?.paypal?.attributes?.vault?.id
-    || subscription?.payment_source?.card?.attributes?.vault?.id
-    || subscription?.payment_source?.paypal?.attributes?.vault?.id
-    || ''
-  ).trim()
-  if (!payerId && !email && !paymentTokenId) return false
+// An old PayPal approval link may outlive the browser visit. Even when the
+// customer closes the tab before returning, a signed activation must retire
+// that stale trial. Never infer a replacement from a missing row alone.
+async function supersededTrial(supaUrl, headers, base, accessToken, sub, subscriptionId) {
+  const [clinic, tier, mode, , rootId] = String(sub.custom_id || '').split('--')
+  if (sub.id !== subscriptionId || !clinic || mode !== 'trial' || !subscriptionPlan(tier)
+      || sub.status !== 'ACTIVE' || sub.billing_info?.last_payment) return false
   const url = new URL(`${supaUrl}/rest/v1/subscription_trials`)
-  url.searchParams.set('paypal_subscription_id', `eq.${subscriptionId}`)
-  const r = await fetch(url, {
-    method: 'PATCH',
-    headers: { ...headers, Prefer: 'return=minimal' },
-    body: JSON.stringify({
-      ...(payerId ? { paypal_payer_id: payerId } : {}),
-      ...(email ? { paypal_email: email } : {}),
-      ...(paymentTokenId ? { paypal_payment_token_id: paymentTokenId } : {}),
-      updated_at: new Date().toISOString(),
-    }),
-  })
-  if (r.status === 409) return false
-  if (!r.ok) throw new Error(await r.text())
-  return true
-}
-
-async function cancelSubscription(base, accessToken, subscriptionId) {
-  await fetch(`${base}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason: 'Free trial already used by this PayPal account' }),
-  })
+  url.searchParams.set('select', 'paypal_subscription_id')
+  url.searchParams.set('clinic_id', `eq.${clinic}`)
+  const response = await fetch(url, { headers })
+  if (!response.ok) throw new Error('trial_lookup_failed')
+  const rows = await response.json()
+  const currentId = rows.length === 1 && rows[0].paypal_subscription_id
+  if (!currentId || currentId === subscriptionId) return false
+  const current = await paypalSubscription(base, accessToken, currentId)
+  const [owner, nextTier, nextMode, , currentRoot] = String(current.custom_id || '').split('--')
+  return current.id === currentId && owner === clinic && Boolean(subscriptionPlan(nextTier))
+    && nextMode === 'trial' && currentRoot === (rootId || subscriptionId)
 }
 
 async function cancelTrialReservation(supaUrl, headers, subscriptionId) {
@@ -206,9 +191,19 @@ export const onRequestPost = async ({ request, env }) => {
     // return URL calls paypal-capture.
     if (ACTIVATION_EVENTS.has(eventType)) {
       const trial = await findTrialBySubscription(supaUrl, headers, subscriptionId)
-      if (!trial) return json({ ok: true, ignored: 'trial_not_found', subscriptionId })
       const subscription = await paypalSubscription(base, tok.access_token, subscriptionId)
-      if (!await claimPaypalIdentity(supaUrl, headers, subscriptionId, subscription)) {
+      if (!trial) {
+        if (!await supersededTrial(supaUrl, headers, base, tok.access_token, subscription, subscriptionId))
+          return json({ ok: true, ignored: 'trial_not_found', subscriptionId })
+        await cancelSubscription(base, tok.access_token, subscriptionId, 'Replaced trial checkout')
+        return json({ ok: true, cancelledSupersededTrial: true, subscriptionId })
+      }
+      const claimed = await claimPaypalIdentity(supaUrl, headers, subscriptionId, subscription)
+      if (claimed === null) {
+        await cancelSubscription(base, tok.access_token, subscriptionId, 'Replaced trial checkout')
+        return json({ ok: true, cancelledSupersededTrial: true, subscriptionId })
+      }
+      if (!claimed) {
         await cancelSubscription(base, tok.access_token, subscriptionId)
         await cancelTrialReservation(supaUrl, headers, subscriptionId)
         return json({ ok: true, cancelledDuplicateTrial: true, subscriptionId })

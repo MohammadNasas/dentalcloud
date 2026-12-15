@@ -1,5 +1,5 @@
-// Cloudflare Pages Function: starts either a first-time free trial or an
-// immediate paid PayPal subscription when that payment identity used its trial.
+// Starts a free trial checkout, resumes or replaces an unapproved trial,
+// or starts a paid subscription when the customer explicitly chooses it.
 // Route: POST /api/paypal-create
 // Env vars: PAYPAL_CLIENT_ID, PAYPAL_SECRET, SUPABASE_URL,
 // SUPABASE_SERVICE_ROLE_KEY, PAYPAL_BASE (optional), SITE_URL (optional)
@@ -36,7 +36,7 @@ async function token(base, id, secret) {
   return r.json()
 }
 
-async function paypalJson(url, accessToken, body, prefix) {
+async function paypalJson(url, accessToken, body, prefix, idempotencyKey) {
   const r = await fetch(url, {
     method: 'POST',
     headers: {
@@ -44,7 +44,7 @@ async function paypalJson(url, accessToken, body, prefix) {
       'Content-Type': 'application/json',
       Accept: 'application/json',
       Prefer: 'return=representation',
-      'PayPal-Request-Id': requestId(prefix),
+      'PayPal-Request-Id': idempotencyKey || requestId(prefix),
     },
     body: JSON.stringify(body),
   })
@@ -204,13 +204,20 @@ async function reserveTrial(supaUrl, headers, { email, userId, clinicId }) {
   return Array.isArray(rows) && rows.length === 1
 }
 
-async function bindTrialToSubscription(supaUrl, headers, { email, userId, clinicId, subscriptionId }) {
+async function bindTrialToSubscription(supaUrl, headers, { email, userId, clinicId, subscriptionId, previousId }) {
   const url = new URL(`${supaUrl}/rest/v1/subscription_trials`)
   url.searchParams.set('email', `eq.${email}`)
   url.searchParams.set('user_id', `eq.${userId}`)
   url.searchParams.set('clinic_id', `eq.${clinicId}`)
   url.searchParams.set('status', 'eq.pending')
-  url.searchParams.set('paypal_subscription_id', 'is.null')
+  // Compare and swap the existing reservation in one DB operation. Never
+  // clear the old binding while a replacement is being prepared. An identity
+  // claim from capture or a signed activation must also win against a switch.
+  url.searchParams.set('paypal_subscription_id', previousId ? `eq.${previousId}` : 'is.null')
+  if (previousId) {
+    for (const key of ['trial_started_at','trial_ends_at','paypal_payer_id','paypal_email','paypal_payment_token_id'])
+      url.searchParams.set(key, 'is.null')
+  }
   const r = await fetch(url, {
     method: 'PATCH',
     headers: { ...headers, Prefer: 'return=representation' },
@@ -233,7 +240,7 @@ async function releaseUnboundTrial(supaUrl, headers, { email, userId, clinicId }
 
 async function pendingTrial(supaUrl, headers, { email, userId, clinicId }) {
   const url = new URL(`${supaUrl}/rest/v1/subscription_trials`)
-  url.searchParams.set('select', 'email,user_id,clinic_id,status,paypal_subscription_id,trial_started_at')
+  url.searchParams.set('select', 'email,user_id,clinic_id,status,paypal_subscription_id,trial_started_at,trial_ends_at,paypal_payer_id,paypal_email,paypal_payment_token_id')
   url.searchParams.set('email', `eq.${email}`)
   const r = await fetch(url, { headers })
   if (!r.ok) throw new Error('trial_lookup_failed')
@@ -243,23 +250,27 @@ async function pendingTrial(supaUrl, headers, { email, userId, clinicId }) {
   return trial
 }
 
-async function resumeTrial({ base, accessToken, trial, clinicId, tier, siteUrl }) {
+async function readSubscription(base, accessToken, subscriptionId) {
+  const response = await fetch(`${base}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+  })
+  return response.ok ? response.json() : null
+}
+
+async function inspectTrial({ base, accessToken, trial, clinicId, tier, siteUrl }) {
   // The email reservation is the creation lock. A simultaneous request must
   // wait, not create another agreement or mark the free month as consumed.
-  if (trial.status !== 'pending' || trial.trial_started_at)
+  if (trial.status !== 'pending' || trial.trial_started_at || trial.trial_ends_at)
     return json({ error: 'trial_already_used', requiresPaidCheckout: true }, 409)
   if (!trial.paypal_subscription_id)
     return json({ error: 'checkout_in_progress', retryable: true }, 409)
   const subscriptionId = trial.paypal_subscription_id
-  const r = await fetch(`${base}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`, {
-    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
-  })
-  if (!r.ok) return json({ error: 'checkout_resume_failed', retryable: true }, 503)
-  const sub = await r.json()
-  const [referenceClinic, referenceTier, referenceMode] = String(sub.custom_id || '').split('--')
-  if (referenceClinic !== clinicId || referenceMode !== 'trial')
+  const sub = await readSubscription(base, accessToken, subscriptionId)
+  if (!sub) return json({ error: 'checkout_resume_failed', retryable: true }, 503)
+  const [referenceClinic, referenceTier, referenceMode, , rootId] = String(sub.custom_id || '').split('--')
+  if (sub.id !== subscriptionId || referenceClinic !== clinicId || referenceMode !== 'trial'
+    || !Object.hasOwn(PRICES, referenceTier))
     return json({ error: 'subscription_clinic_mismatch' }, 409)
-  if (referenceTier !== tier) return json({ error: 'pending_other_plan' }, 409)
   if (sub.status === 'ACTIVE') {
     // Approval may have succeeded while the original return page was closed.
     // Reuse the authenticated finalize flow; never create/charge a second sub.
@@ -267,25 +278,25 @@ async function resumeTrial({ base, accessToken, trial, clinicId, tier, siteUrl }
     url.searchParams.set('paypal', 'subscription')
     url.searchParams.set('subscription_id', subscriptionId)
     url.searchParams.set('clinic', clinicId)
-    url.searchParams.set('tier', tier)
+    url.searchParams.set('tier', referenceTier)
     url.searchParams.set('mode', 'trial')
     return json({ url: url.href, subscriptionId, checkoutMode: 'trial', resumed: true })
   }
-  const approve = (sub.links || []).find((link) => link.rel === 'approve')
-  if (sub.status === 'APPROVAL_PENDING' && approve?.href)
+  if (sub.status === 'APPROVAL_PENDING') {
+    if (trial.paypal_payer_id || trial.paypal_email || trial.paypal_payment_token_id || sub.billing_info?.last_payment)
+      return json({ error: 'checkout_in_progress', retryable: true }, 409)
+    if (referenceTier !== tier) {
+      // Preserve the first subscription id in PayPal's server-created custom
+      // reference so a late activation can be tied to this specific switch.
+      return { previousId: subscriptionId, rootId: rootId || subscriptionId }
+    }
+    const approve = sub.links?.find(link => link.rel === 'approve')
+    if (!approve?.href) return json({ error: 'checkout_resume_unavailable' }, 409)
     return json({ url: approve.href, subscriptionId, checkoutMode: 'trial', resumed: true })
+  }
   // Do not silently replace a cancelled/expired/ambiguous agreement; support
   // must establish that no approval/payment occurred before releasing it.
   return json({ error: sub.status === 'APPROVED' ? 'checkout_in_progress' : 'checkout_resume_unavailable', retryable: sub.status === 'APPROVED' }, 409)
-}
-
-async function cancelSubscription(base, accessToken, subscriptionId) {
-  if (!subscriptionId) return
-  await fetch(`${base}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason: 'Duplicate free-trial checkout' }),
-  })
 }
 
 import { trackCheckout } from '../_lib/checkoutIssues.js'
@@ -305,7 +316,6 @@ async function checkout({ request, env }, actor) {
   if (!subscriptionPlan(tier) || tier === 'economy' || !clinicId) return json({ error: 'bad_request' }, 400)
 
   let reservation = null
-  let paypalAccessToken = ''
   let paypalSubscriptionId = ''
   let creatingSubscription = false
   try {
@@ -338,7 +348,6 @@ async function checkout({ request, env }, actor) {
       if (reservation) await releaseUnboundTrial(supaUrl, headers, reservation)
       return json({ error: 'auth_failed', message: tok.error_description || tok.error }, 400)
     }
-    paypalAccessToken = tok.access_token
     if (checkoutMode === 'paid' && clinicRow.data?.paypalSubscriptionId) {
       const previous = await fetch(`${base}/v1/billing/subscriptions/${encodeURIComponent(clinicRow.data.paypalSubscriptionId)}`, {
         headers: { Authorization: `Bearer ${tok.access_token}`, Accept: 'application/json' },
@@ -348,11 +357,13 @@ async function checkout({ request, env }, actor) {
       if (!['CANCELLED', 'EXPIRED'].includes(previousSub.status))
         return json({ error: 'subscription_still_active' }, 409)
     }
-    if (resumableTrial) return await resumeTrial({ base, accessToken: tok.access_token, trial: resumableTrial, clinicId, tier, siteUrl })
+    const inspect = () => inspectTrial({ base, accessToken: tok.access_token, trial: resumableTrial, clinicId, tier, siteUrl })
+    const switching = resumableTrial ? await inspect() : null
+    if (switching instanceof Response) return switching
 
     const amount = PRICES[tier]
     const planId = await ensurePlanId(env, base, tok.access_token, tier, amount, checkoutMode)
-    const reference = `${clinicId}--${tier}--${checkoutMode}--${Date.now()}`
+    const reference = `${clinicId}--${tier}--${checkoutMode}--${Date.now()}` + (switching ? `--${switching.rootId}` : '')
     creatingSubscription = true
     const sub = await paypalJson(`${base}/v1/billing/subscriptions`, tok.access_token, {
       plan_id: planId,
@@ -365,7 +376,7 @@ async function checkout({ request, env }, actor) {
         return_url: `${siteUrl}/?paypal=subscription&clinic=${encodeURIComponent(clinicId)}&tier=${encodeURIComponent(tier)}&mode=${checkoutMode}`,
         cancel_url: `${siteUrl}/?paypal=cancel`,
       },
-    }, `dc-sub-${clinicId}`)
+    }, `dc-sub-${clinicId}`, switching ? `dc-switch-${switching.previousId}-${tier}` : undefined)
 
     const approve = (sub.links || []).find((l) => l.rel === 'approve')
     paypalSubscriptionId = sub.id || ''
@@ -375,6 +386,26 @@ async function checkout({ request, env }, actor) {
       if (reservation && !paypalSubscriptionId) return json({ error: 'checkout_resume_failed', retryable: true }, 503)
       if (reservation && paypalSubscriptionId) await bindTrialToSubscription(supaUrl, headers, { ...reservation, subscriptionId: paypalSubscriptionId })
       return json({ error: 'subscription_failed', message: sub.message, details: sub.details }, 400)
+    }
+    if (switching) {
+      const { previousId, rootId } = switching
+      // Some creation responses include only an id, status and approval link.
+      const candidate = sub.custom_id ? sub : await readSubscription(base, tok.access_token, sub.id)
+      const [owner, plan, mode, , root] = String(candidate?.custom_id || '').split('--')
+      if (candidate?.id !== sub.id || candidate.status !== 'APPROVAL_PENDING'
+        || owner !== clinicId || plan !== tier || mode !== 'trial' || root !== rootId
+        || sub.id === previousId || sub.id === rootId || candidate.billing_info?.last_payment)
+        return json({ error: 'checkout_resume_failed', retryable: true }, 503)
+      // The customer might have approved the original in another tab while
+      // PayPal was preparing the new link. Never expose a losing link.
+      const latest = await inspect()
+      if (latest instanceof Response) return latest
+      if (latest.rootId !== rootId) return json({ error: 'subscription_clinic_mismatch' }, 409)
+      const bound = await bindTrialToSubscription(supaUrl, headers, {
+        email: user.email, userId: user.id, clinicId, previousId, subscriptionId: sub.id,
+      })
+      if (!bound) return json({ error: 'checkout_in_progress', retryable: true }, 409)
+      return json({ url: approve.href, subscriptionId: sub.id, planId: candidate.plan_id || planId, checkoutMode, switched: true })
     }
     if (reservation && !await bindTrialToSubscription(supaUrl, headers, { ...reservation, subscriptionId: paypalSubscriptionId })) {
       return json({ error: 'checkout_in_progress', retryable: true }, 409)

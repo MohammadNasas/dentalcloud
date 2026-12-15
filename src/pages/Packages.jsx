@@ -16,6 +16,7 @@ import { ChartPreview, CalendarPreview, DashboardPreview } from '../components/P
 import SubscriptionCheckout from '../components/SubscriptionCheckout'
 import PaymentHelp from '../components/PaymentHelp'
 import { useSaveAction } from '../lib/useSaveAction'
+import { useCheckoutPending } from '../lib/useCheckoutPending'
 
 const ICONS = { student: GraduationCap, pro: Crown, pro_monthly: Crown }
 
@@ -28,7 +29,7 @@ export default function Packages() {
   const [buying, setBuying] = useState(null)
   const [activated, setActivated] = useState(false)
   const [expanded, setExpanded] = useState({})
-  const [pending, setPending] = useState(null)
+  const [pending, setPending] = useCheckoutPending()
   const [payError, setPayError] = useState('')
   const [paidOnly, setPaidOnly] = useState(Boolean(clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId))
   const { saving, runSave } = useSaveAction()

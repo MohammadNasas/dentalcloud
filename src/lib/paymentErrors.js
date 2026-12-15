@@ -10,8 +10,10 @@ export function paymentErrorMessage(result, lang = 'ar') {
       return ar ? 'اشتراكك الحالي ما زال ساريًا؛ لا تحتاج لدفعة أخرى الآن.' : 'Your current subscription is still valid; no additional payment is needed now.'
     case 'subscription_still_active':
       return ar ? 'لديك اشتراك قائم على PayPal. ألغِ تجديده من PayPal قبل بدء اشتراك آخر لتجنب تكرار الخصم.' : 'You already have a PayPal subscription. Cancel its renewal in PayPal before starting another to avoid duplicate charges.'
-    case 'pending_other_plan':
-      return ar ? 'لديك طلب تفعيل غير مكتمل لباقة أخرى. اختر الباقة السابقة لإكماله، أو تواصل معنا لإلغائه.' : 'You have an unfinished checkout for another plan. Select that plan to resume, or contact us to cancel it.'
+    case 'trial_not_reserved':
+      return ar ? 'رابط التجربة هذا لم يعد صالحًا. ارجع إلى الباقات واختر التجربة التي تريدها.' : 'This trial link is no longer current. Return to the plans and choose your trial.'
+    case 'checkout_resume_failed':
+      return ar ? 'تعذّر التحقق من طلبك السابق في PayPal. أعد المحاولة بعد قليل.' : 'We could not verify your previous PayPal checkout. Please try again shortly.'
     case 'checkout_in_progress':
       return ar ? 'طلب الاشتراك السابق لسه قيد التجهيز. انتظر شوي وأعد المحاولة.' : 'Your previous checkout is still being prepared. Wait a moment and retry.'
     case 'not_configured':

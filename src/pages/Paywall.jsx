@@ -16,6 +16,7 @@ import SubscriptionCheckout from '../components/SubscriptionCheckout'
 import PaymentHelp from '../components/PaymentHelp'
 import logo from '../lib/logo'
 import { useSaveAction } from '../lib/useSaveAction'
+import { useCheckoutPending } from '../lib/useCheckoutPending'
 
 const ICONS = { student: GraduationCap, pro: Crown, pro_monthly: Crown }
 
@@ -27,7 +28,7 @@ export default function Paywall() {
   const plans = Object.values(TIERS).filter(plan => plan.price > 0 || (!trialExpired && isStudentEmail(currentUser?.email)))
   const usedTrial = Boolean(trialExpired || clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId)
   const [selected, setSelected] = useState(preferredPlan(clinic, currentUser))
-  const [pending, setPending] = useState(null)
+  const [pending, setPending] = useCheckoutPending()
   const [error, setError] = useState('')
   const [paidOnly, setPaidOnly] = useState(usedTrial)
   const { saving, runSave } = useSaveAction()
