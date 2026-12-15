@@ -2,7 +2,7 @@ import { hasVerifiedPaidAccess } from '../lib/entitlement.js'
 import { trialLabel } from '../lib/subscriptionPlans.js'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Check, Sparkles, Crown, GraduationCap, ArrowRight, Star, Landmark, Wallet } from 'lucide-react'
+import { Check, Sparkles, Crown, GraduationCap, ArrowRight, Star, ChevronDown } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext'
 import { useStore } from '../context/StoreContext'
 import { BILLING_PLANS as TIERS, tierPeriodLabel } from '../lib/db'
@@ -13,7 +13,7 @@ import { paymentsEnabled, startPaypalCheckout } from '../lib/payments'
 import { paymentErrorMessage } from '../lib/paymentErrors.js'
 import { isInAppBrowser, openInBrowserNotice } from '../lib/inAppBrowser'
 import { ChartPreview, CalendarPreview, DashboardPreview } from '../components/PackagePreviews'
-import BankTransferPanel from '../components/BankTransferPanel'
+import SubscriptionCheckout from '../components/SubscriptionCheckout'
 import PaymentHelp from '../components/PaymentHelp'
 import { useSaveAction } from '../lib/useSaveAction'
 
@@ -28,14 +28,15 @@ export default function Packages() {
   const [buying, setBuying] = useState(null)
   const [activated, setActivated] = useState(false)
   const [expanded, setExpanded] = useState({})
-  const [processing, setProcessing] = useState(false)
+  const [pending, setPending] = useState(null)
   const [payError, setPayError] = useState('')
   const [paidOnly, setPaidOnly] = useState(Boolean(clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId))
-  const [payMethod, setPayMethod] = useState('paypal')
   const { saving, runSave } = useSaveAction()
   const current = clinic?.tier === 'student' ? 'student' : (clinic?.subscriptionPlan || 'pro')
 
-  function confirmBuy() { return runSave(async () => {
+  const onlineCheckout = paymentsEnabled && buying && TIERS[buying].price > 0
+
+  function confirmBuy(checkoutMode) { return runSave(async () => {
     setPayError('')
     // Never let a paid clinic downgrade to a lower (e.g. free Student) plan.
     if (current && tierRank(buying) < tierRank(current)) { setBuying(null); return }
@@ -46,13 +47,13 @@ export default function Packages() {
       setTimeout(() => { setBuying(null); setActivated(false) }, 1600)
       return
     }
-    if (paymentsEnabled) {
+    if (onlineCheckout) {
       // PayPal won't open inside in-app browsers — send them to a real browser.
       if (isInAppBrowser()) { openInBrowserNotice(true); return }
-      setProcessing(true)
-      const res = await startPaypalCheckout({ tier: buying, clinicId: clinic.id, customerName: clinic.name, email: currentUser?.email, checkoutMode: paidOnly ? 'paid' : 'trial' })
+      setPending(checkoutMode)
+      const res = await startPaypalCheckout({ tier: buying, clinicId: clinic.id, customerName: clinic.name, email: currentUser?.email, checkoutMode })
       if (res.ok && res.url) { window.location.href = res.url; return }
-      setProcessing(false)
+      setPending(null)
       if (res.error === 'trial_already_used' || res.requiresPaidCheckout) {
         setPaidOnly(true)
         setPayError(t('packages.trialAlreadyUsed'))
@@ -130,7 +131,7 @@ export default function Packages() {
                   </>
                 )}
               </div>
-              {tier.price > 0 && (
+              {tier.price > 0 && !paidOnly && (
                 <p className="mt-1 inline-flex w-fit rounded-full bg-brand-50 px-2 py-0.5 text-xs font-extrabold text-brand-700">
                   {trialLabel(tier, t)}
                 </p>
@@ -188,8 +189,8 @@ export default function Packages() {
 
       {/* Purchase modal */}
       {buying && (
-        <Modal open onClose={() => { setActivated(false); setBuying(null); setPayError(''); setPaidOnly(Boolean(clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId)); setProcessing(false) }} size="lg"
-          title={`${t('packages.whatYouGet')} — ${L(TIERS[buying])}`}
+        <Modal open onClose={() => { if (pending) return; setActivated(false); setBuying(null); setPayError(''); setPaidOnly(Boolean(clinic?.trialUsedAt || clinic?.trialStartedAt || clinic?.paypalSubscriptionId)); setPending(null) }} size="lg"
+          title={onlineCheckout ? L(TIERS[buying]) : `${t('packages.whatYouGet')} — ${L(TIERS[buying])}`}
           icon={<Sparkles size={18} style={{ color: PACKAGE_FEATURES[buying].accent }} />}
         >
           {activated ? (
@@ -201,69 +202,38 @@ export default function Packages() {
             </div>
           ) : (
             <>
-              <div className="mb-4 grid grid-cols-3 gap-2">
-                <div className="overflow-hidden rounded-xl border border-ink-100"><ChartPreview small /></div>
-                <div className="overflow-hidden rounded-xl border border-ink-100"><CalendarPreview small /></div>
-                <div className="overflow-hidden rounded-xl border border-ink-100"><DashboardPreview small /></div>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {fullFeatures(buying).map((f, i) => (
-                  <div key={i} className="flex items-start gap-2 rounded-lg bg-ink-50/60 px-3 py-2 text-sm text-ink-600">
-                    <Check size={15} className="mt-0.5 shrink-0" style={{ color: PACKAGE_FEATURES[buying].accent }} />
-                    {L(f)}
-                  </div>
-                ))}
-              </div>
-              {payError && <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-600">{payError}</p>}
-              {paidOnly && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{t('packages.paidWithoutTrialNotice')}</p>}
-
-              {paymentsEnabled && TIERS[buying].price > 0 && (
+              {onlineCheckout ? (
                 <>
-                  <p className="mt-5 mb-2 text-sm font-bold text-ink-600">{t('packages.payHow')}</p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <MethodBtn active={payMethod === 'paypal'} onClick={() => setPayMethod('paypal')} accent={PACKAGE_FEATURES[buying].accent}
-                      icon={<Wallet size={18} />} title="PayPal" sub={t('packages.payPaypalSub')} />
-                    <MethodBtn active={payMethod === 'bank'} onClick={() => setPayMethod('bank')} accent={PACKAGE_FEATURES[buying].accent}
-                      icon={<Landmark size={18} />} title={t('packages.payBank')} sub={t('packages.payBankSub')} />
-                  </div>
+                  <SubscriptionCheckout tier={TIERS[buying]} paidOnly={paidOnly} pending={pending} onCheckout={confirmBuy} error={payError} />
+                  <details className="mt-4 border-t border-ink-100 pt-3">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-ink-700">
+                      {t('packages.whatYouGet')} <ChevronDown size={16} aria-hidden />
+                    </summary>
+                    <PlanDetails tierId={buying} />
+                  </details>
+                  <PaymentHelp />
                 </>
-              )}
-
-              {paymentsEnabled && TIERS[buying].price > 0 && payMethod === 'bank' ? (
-                <BankTransferPanel amount={TIERS[buying].price} planLabel={`${L(TIERS[buying])} · ${tierPeriodLabel(TIERS[buying], t)}`} />
               ) : (
                 <>
-                  {paymentsEnabled && TIERS[buying].price > 0 && payMethod === 'paypal' && (
-                    <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-sm font-extrabold leading-relaxed text-amber-900">
-                      {t('packages.paypalNoAccountNote')}<br />{paidOnly ? t('packages.chargeNow') : trialLabel(TIERS[buying], t)} · ${TIERS[buying].price} {tierPeriodLabel(TIERS[buying], t)}
-                    </p>
-                  )}
+                  <PlanDetails tierId={buying} />
                   <div className="mt-5 flex items-center justify-between rounded-xl bg-ink-50 p-4">
                     <div>
                       <p className="text-sm text-ink-400">{L(TIERS[buying])}</p>
                       <p className="text-2xl font-extrabold text-ink-800">
-                        {TIERS[buying].price === 0 ? t('packages.free') : paymentsEnabled && payMethod === 'paypal' ? (
+                        {TIERS[buying].price === 0 ? t('packages.free') : (
                           <>
-                            <span dir="ltr">{paidOnly ? `$${TIERS[buying].price} ${t('packages.chargeNow')}` : t('packages.trialToday')}</span>
-                            {!paidOnly && <span className="text-sm font-normal text-ink-400"> · ${TIERS[buying].price} {tierPeriodLabel(TIERS[buying], t)}</span>}
-                          </>
-                        ) : (
-                          <>
-                            <span dir="ltr">${TIERS[buying].price}</span>
+                            <bdi dir="ltr">${TIERS[buying].price}</bdi>
                             <span className="text-sm font-normal text-ink-400"> {tierPeriodLabel(TIERS[buying], t)}</span>
                           </>
                         )}
                       </p>
                     </div>
-                    <button onClick={confirmBuy} disabled={processing || saving} className="btn-primary !py-3 !px-6" style={{ background: PACKAGE_FEATURES[buying].accent }}>
-                      {processing ? <Spinner /> : <>{TIERS[buying].price === 0 ? t('packages.buyNow') : !paymentsEnabled ? t('packages.buyNow') : payMethod === 'paypal' ? (paidOnly ? t('packages.continuePaid') : `${t('packages.startTrial')} — ${t('packages.trialToday')}`) : t('packages.pay')} <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} /></>}
+                    <button onClick={() => confirmBuy()} disabled={saving} className="btn-primary !py-3 !px-6" style={{ background: PACKAGE_FEATURES[buying].accent }}>
+                      {saving ? <Spinner /> : <>{t('packages.buyNow')} <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} /></>}
                     </button>
                   </div>
-                  {paymentsEnabled && TIERS[buying].price > 0 && <p className="mt-2 text-center text-xs text-ink-400">🔒 {t('packages.securePay')}</p>}
                 </>
               )}
-
-              {paymentsEnabled && TIERS[buying].price > 0 && <PaymentHelp />}
             </>
           )}
         </Modal>
@@ -272,17 +242,24 @@ export default function Packages() {
   )
 }
 
-function MethodBtn({ active, onClick, icon, title, sub, accent }) {
+function PlanDetails({ tierId }) {
+  const { L } = useI18n()
   return (
-    <button type="button" onClick={onClick}
-      className={cx('flex items-start gap-2.5 rounded-xl border p-3 text-start transition-all', active ? 'bg-ink-50/60' : 'border-ink-100 hover:border-ink-200')}
-      style={active ? { borderColor: accent, boxShadow: `0 0 0 1px ${accent}` } : undefined}>
-      <span className="mt-0.5 shrink-0" style={{ color: active ? accent : '#94a3b8' }}>{icon}</span>
-      <span className="min-w-0">
-        <span className="block font-bold text-ink-800">{title}</span>
-        <span className="block text-xs text-ink-400">{sub}</span>
-      </span>
-    </button>
+    <div className="mt-4">
+      <div className="mb-4 grid grid-cols-3 gap-2">
+        <div className="overflow-hidden rounded-xl border border-ink-100"><ChartPreview small /></div>
+        <div className="overflow-hidden rounded-xl border border-ink-100"><CalendarPreview small /></div>
+        <div className="overflow-hidden rounded-xl border border-ink-100"><DashboardPreview small /></div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {fullFeatures(tierId).map((f, i) => (
+          <div key={i} className="flex items-start gap-2 rounded-lg bg-ink-50/60 px-3 py-2 text-sm text-ink-600">
+            <Check size={15} className="mt-0.5 shrink-0" style={{ color: PACKAGE_FEATURES[tierId].accent }} />
+            {L(f)}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 

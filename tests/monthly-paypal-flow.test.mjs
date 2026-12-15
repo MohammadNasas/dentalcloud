@@ -75,6 +75,32 @@ test('monthly checkout creates DAY 3 free trial then USD 7 every MONTH; signed s
  assert.equal(f.clinic().paidThrough,'2026-12-05T12:00:00.000Z')
  assert.equal((await (await f.create()).json()).error,'trial_already_used')
 })
+for (const [plan, interval, price] of [['pro_monthly', 'MONTH', '7.00'], ['pro', 'YEAR', '50.00']]) {
+  test(`new account can subscribe immediately to ${plan} without reserving a trial`, async t => {
+    const f = fixture(t, { mode: 'paid', plan })
+    const res = await f.create()
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).checkoutMode, 'paid')
+    assert.equal(f.trial(), null)
+    assert.equal(f.plan().billing_cycles.length, 1)
+    const [cycle] = f.plan().billing_cycles
+    assert.equal(cycle.tenure_type, 'REGULAR')
+    assert.deepEqual(cycle.frequency, { interval_unit: interval, interval_count: 1 })
+    assert.deepEqual(cycle.pricing_scheme.fixed_price, { currency_code: 'USD', value: price })
+    f.sub().status = 'ACTIVE'
+    const pending = await (await f.capture()).json()
+    assert.equal(pending.trial, false)
+    assert.equal(pending.paymentPending, true)
+    assert.equal(pending.paid, false)
+    f.sub().billing_info.last_payment = { time: stamp, amount: { value: price, currency_code: 'USD' } }
+    const confirmed = await (await f.capture()).json()
+    assert.equal(confirmed.trial, false)
+    assert.equal(confirmed.paid, true)
+    assert.equal(f.clinic().subscriptionVerifiedPlan, plan)
+    assert.equal(f.trial(), null)
+  })
+}
+
 test('used-trial monthly checkout charges $7 with no trial and ignores client annual hint',async t=>{
  const f=fixture(t,{mode:'paid',clinic:{trialUsedAt:'2026-01-01'}})
  assert.equal((await f.create()).status,200)
